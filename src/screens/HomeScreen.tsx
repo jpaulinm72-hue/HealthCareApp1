@@ -1,234 +1,421 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Bell, Calendar, Home, Menu, Phone, Pill, User } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Activity,
+  ArrowRight,
+  Calendar,
+  ChevronRight,
+  FileText,
+  MessageSquare,
+  Pill,
+  Search,
+  Shield,
+  Stethoscope,
+} from 'lucide-react';
 import { ScreenName } from '../types';
 import { useFirebase } from '../context/FirebaseContext';
+import ResilientImage from '../components/ResilientImage';
+import heroCareImg from '../assets/images/hero_care_portal_1795973035090.jpg';
+import wellnessNutritionImg from '../assets/images/wellness_nutrition_1795973036180.jpg';
+import doctorCardiologistImg from '../assets/images/doctor_cardiologist_1795973034878.jpg';
+import doctorPediatricianImg from '../assets/images/doctor_pediatrician_1795973034974.jpg';
+import doctorGeneralImg from '../assets/images/doctor_general_1795973035917.jpg';
 
 interface HomeScreenProps {
   onNavigate: (screen: ScreenName) => void;
 }
 
 const HEALTH_TIPS = [
-  'Drink 8 glasses of water daily',
-  'Exercise for 30 minutes each day',
-  'Get 7-8 hours of sleep each night',
-  'Eat a balanced diet with fruits and vegetables',
+  {
+    id: 'tip-hydration',
+    category: 'Hydration',
+    readTime: '2 min read',
+    title: 'Drink 8 glasses of water daily',
+    summary: 'Consistent hydration supports blood pressure regulation, energy, and kidney health.',
+  },
+  {
+    id: 'tip-movement',
+    category: 'Movement',
+    readTime: '3 min read',
+    title: 'Exercise for 30 minutes each day',
+    summary: 'Brisk walking or moderate cycling lowers resting heart rate and improves sleep.',
+  },
+  {
+    id: 'tip-sleep',
+    category: 'Sleep',
+    readTime: '2 min read',
+    title: 'Get 7–8 hours of sleep each night',
+    summary: 'Regular bedtimes stabilize cortisol rhythms and cognitive recovery.',
+  },
+  {
+    id: 'tip-nutrition',
+    category: 'Nutrition',
+    readTime: '4 min read',
+    title: 'Eat a balanced diet with fruits and vegetables',
+    summary: 'Whole grains, leafy greens, and berries provide sustained glucose balance.',
+  },
+];
+
+const FEATURED_DOCTORS = [
+  {
+    id: '1',
+    name: 'Dr. John Smith',
+    specialty: 'Cardiology',
+    availability: 'Next slot Today',
+    avatar: doctorCardiologistImg,
+  },
+  {
+    id: '2',
+    name: 'Dr. Sarah Jenkins',
+    specialty: 'Pediatrics',
+    availability: 'Tomorrow 10:00 AM',
+    avatar: doctorPediatricianImg,
+  },
+  {
+    id: '3',
+    name: 'Dr. Sunita Rao',
+    specialty: 'Family Medicine',
+    availability: 'Thu 02:30 PM',
+    avatar: doctorGeneralImg,
+  },
+];
+
+const QUICK_ACTIONS: Array<{
+  title: string;
+  subtitle: string;
+  screen: ScreenName;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  {
+    title: 'Appointments',
+    subtitle: 'Schedule & manage visits',
+    screen: 'AppointmentsScreen',
+    icon: Calendar,
+  },
+  {
+    title: 'Dr. GPT Consult',
+    subtitle: 'Ask a health question',
+    screen: 'ChatScreen',
+    icon: MessageSquare,
+  },
+  {
+    title: 'Prescriptions',
+    subtitle: 'Active medications & refills',
+    screen: 'PrescriptionsScreen',
+    icon: Pill,
+  },
+  {
+    title: 'Lab Results',
+    subtitle: 'Diagnostic reports & panels',
+    screen: 'LabResultsScreen',
+    icon: Activity,
+  },
 ];
 
 const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
   const { user } = useFirebase();
-  const [menuVisible, setMenuVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const firstName = user?.displayName?.split(' ')[0] || 'John';
+  const firstName = user?.displayName?.split(' ')[0] || 'Patient';
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (scrollContainerRef.current) {
-        scrollContainerRef.current.scrollTo({ left: 300, behavior: 'smooth' });
-      }
-    }, 5000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const filteredTips = HEALTH_TIPS.filter((tip) =>
-    tip.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredTips = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return HEALTH_TIPS;
+    return HEALTH_TIPS.filter(
+      (tip) =>
+        tip.title.toLowerCase().includes(q) ||
+        tip.category.toLowerCase().includes(q) ||
+        tip.summary.toLowerCase().includes(q)
+    );
+  }, [searchQuery]);
 
   return (
-    <div className="relative flex flex-1 flex-col bg-[#F8F9FA] min-h-screen pb-32">
-      {/* Header Section */}
-      <div className="bg-[#2260FF] px-5 pt-7 pb-8 rounded-b-[20px]">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <button
-            type="button"
-            onClick={() => onNavigate('ProfileScreen')}
-            aria-label="My Profile"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 transition-colors cursor-pointer"
-          >
-            <User className="h-6 w-6" />
-          </button>
+    <div className="space-y-6">
+      {/* Hero Care Banner (2-column stretched split on desktop) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-5">
+        <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-xs">
+          <div>
+            <p className="text-xs font-medium text-[#2260FF] mb-2">
+              Personal Care Workspace
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              Hello, {firstName}. Let’s prioritize your health today.
+            </h2>
+            <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-slate-600">
+              Review upcoming clinical visits, ask Dr. GPT about symptoms, or check your latest
+              prescriptions and lab panels from one place.
+            </p>
+          </div>
 
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search..."
-            className="h-10 flex-1 rounded-[20px] bg-white px-4 text-sm text-gray-800 placeholder-gray-400 outline-none"
-          />
-
-          <button
-            type="button"
-            onClick={() => onNavigate('NotificationsScreen')}
-            aria-label="Notifications"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 transition-colors cursor-pointer"
-          >
-            <Bell className="h-6 w-6" />
-          </button>
-        </div>
-
-        <h1 className="text-3xl font-bold text-white mt-2">Hello, {firstName}!</h1>
-        <p className="text-sm text-[#D0D9FF] mt-1">Let’s prioritize your health today.</p>
-      </div>
-
-      {/* Scrollable Content */}
-      <div className="flex-1 overflow-y-auto px-5 py-5">
-        <div className="flex items-center justify-between mt-2">
-          <h2 className="text-lg font-semibold text-gray-900">Health Tips</h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('HealthTipsScreen')}
-            className="text-xs font-semibold text-[#2260FF] hover:underline cursor-pointer"
-          >
-            View all
-          </button>
-        </div>
-
-        <div
-          ref={scrollContainerRef}
-          className="mt-3 flex gap-4 overflow-x-auto pb-3 scroll-smooth"
-        >
-          {(filteredTips.length > 0 ? filteredTips : HEALTH_TIPS).map((tip, idx) => (
-            <div
-              key={idx}
-              onClick={() => onNavigate('HealthTipsScreen')}
-              className="w-[250px] shrink-0 rounded-[10px] bg-white p-5 shadow-sm border border-gray-100 cursor-pointer hover:shadow-md transition-shadow"
-            >
-              <p className="text-base text-[#2260FF] text-center font-medium">{tip}</p>
+          <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search tips, nutrition, sleep..."
+                aria-label="Search health guidance"
+                className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-[#F6F8FB] pl-10 pr-3.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors focus:border-[#2260FF] focus:bg-white"
+              />
             </div>
-          ))}
+
+            <button
+              type="button"
+              onClick={() => onNavigate('ChatScreen')}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2260FF] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1a4fd6] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Start Consultation</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Quick Navigation Menu Cards matching Menu items for easy access */}
-        <div className="mt-6 grid grid-cols-2 gap-3.5">
-          <button
-            type="button"
-            onClick={() => onNavigate('ChatScreen')}
-            className="flex flex-col items-center justify-center rounded-[15px] bg-white p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
-          >
-            <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#E8F0FE] text-[#2260FF] font-bold text-sm">
-              AI
-            </span>
-            <span className="text-sm font-semibold text-[#2260FF] text-center">
-              Chat with Dr.GPT
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('FindDoctorScreen')}
-            className="flex flex-col items-center justify-center rounded-[15px] bg-white p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
-          >
-            <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#E8F0FE] text-[#2260FF]">
-              <User className="h-5 w-5" />
-            </span>
-            <span className="text-sm font-semibold text-[#2260FF] text-center">Find a Doctor</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('LabResultsScreen')}
-            className="flex flex-col items-center justify-center rounded-[15px] bg-white p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
-          >
-            <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#E8F0FE] text-[#2260FF] font-bold text-sm">
-              Lab
-            </span>
-            <span className="text-sm font-semibold text-[#2260FF] text-center">Lab Results</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('InsuranceScreen')}
-            className="flex flex-col items-center justify-center rounded-[15px] bg-white p-5 shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-pointer"
-          >
-            <span className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#E8F0FE] text-[#2260FF] font-bold text-sm">
-              ID
-            </span>
-            <span className="text-sm font-semibold text-[#2260FF] text-center">
-              Insurance Info
-            </span>
-          </button>
+        <div className="lg:col-span-5 relative overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-900 min-h-[210px]">
+          <ResilientImage
+            src={heroCareImg}
+            alt="Modern outpatient clinic lounge"
+            className="h-full w-full object-cover lg:absolute lg:inset-0"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/45 to-transparent"
+            aria-hidden="true"
+          />
+          <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 text-white">
+            <p className="text-xs font-medium text-blue-200">Preventive Care · Intake & History</p>
+            <p className="mt-1 font-display text-lg font-semibold leading-snug">
+              Keep your health profile up to date for personalized guidance.
+            </p>
+            <div className="mt-3 flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => onNavigate('UserDataScreen')}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+              >
+                <span>Update Health Intake</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('InsuranceScreen')}
+                className="text-xs font-medium text-slate-200 hover:text-white hover:underline whitespace-nowrap cursor-pointer"
+              >
+                View Insurance ID
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* Emergency Floating Button */}
-      <button
-        type="button"
-        onClick={() => onNavigate('EmergencyScreen')}
-        className="fixed bottom-24 right-5 z-20 flex items-center gap-2 rounded-2xl bg-[#FF4D4D] px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[#e63e3e] transition-colors cursor-pointer sm:absolute"
-      >
-        <Phone className="h-4 w-4" />
-        Emergency
-      </button>
+      {/* Full-Width 4-Column Quick Access Strip */}
+      <section aria-label="Quick care actions" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {QUICK_ACTIONS.map((action) => {
+          const Icon = action.icon;
+          return (
+            <button
+              key={action.screen}
+              type="button"
+              onClick={() => onNavigate(action.screen)}
+              className="group flex min-h-[76px] items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4 text-left transition-colors duration-150 hover:border-[#2260FF]/40 hover:bg-[#FAFBFD] cursor-pointer"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#2260FF] transition-colors group-hover:bg-[#2260FF] group-hover:text-white">
+                <Icon className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-display text-sm font-semibold text-slate-900">
+                  {action.title}
+                </span>
+                <span className="block truncate text-xs text-slate-500 mt-0.5">
+                  {action.subtitle}
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-[#2260FF]" />
+            </button>
+          );
+        })}
+      </section>
 
-      {/* Floating Bottom Navigation */}
-      <div className="fixed bottom-5 left-5 right-5 z-20 mx-auto max-w-[400px] sm:absolute">
-        {menuVisible && (
-          <>
-            <div
-              className="fixed inset-0 z-10"
-              onClick={() => setMenuVisible(false)}
-            />
-            <div className="absolute bottom-20 right-0 z-20 w-52 rounded-xl bg-white py-2 shadow-xl border border-gray-100">
-              {[
-                { label: 'Lab Results', screen: 'LabResultsScreen' as ScreenName },
-                { label: 'Insurance Info', screen: 'InsuranceScreen' as ScreenName },
-                { label: 'Find a Doctor', screen: 'FindDoctorScreen' as ScreenName },
-                { label: 'Chat with Dr.GPT', screen: 'ChatScreen' as ScreenName },
-                { label: 'Health History', screen: 'HealthHistoryScreen' as ScreenName },
-                { label: 'Settings', screen: 'SettingsScreen' as ScreenName },
-              ].map((item) => (
+      {/* Main Workspace 2-Column Split */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Daily Health Guidance */}
+        <div className="lg:col-span-7 rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+          <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4 sm:px-6">
+            <div>
+              <h3 className="font-display text-base font-semibold text-slate-900">
+                Daily Health Guidance
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Evidence-based habits for hydration, sleep, and nutrition
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('HealthTipsScreen')}
+              className="min-h-[40px] px-2 text-xs font-semibold text-[#2260FF] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              View all tips
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 border-b border-slate-200/80">
+            <div className="sm:col-span-5 relative min-h-[160px] bg-slate-100">
+              <ResilientImage
+                src={wellnessNutritionImg}
+                alt="Fresh citrus water and berries bowl"
+                className="h-full w-full object-cover sm:absolute sm:inset-0"
+              />
+            </div>
+            <div className="sm:col-span-7 flex flex-col justify-between p-5">
+              <div>
+                <p className="text-xs text-slate-500">
+                  Featured Guide <span aria-hidden="true">·</span> Nutrition &amp; Hydration
+                </p>
+                <h4 className="mt-1 font-display text-base font-semibold text-slate-900">
+                  Morning hydration and fiber-rich meals
+                </h4>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  Start with a full glass of water and whole berries or oats to steady energy
+                  across the morning.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('HealthTipsScreen')}
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2260FF] hover:underline self-start cursor-pointer"
+              >
+                <span>Read wellness guide</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="divide-y divide-slate-200/80">
+            {filteredTips.length === 0 ? (
+              <div className="p-6 text-center">
+                <p className="text-sm text-slate-500">No tips match &ldquo;{searchQuery}&rdquo;.</p>
                 <button
-                  key={item.screen}
                   type="button"
-                  onClick={() => {
-                    setMenuVisible(false);
-                    onNavigate(item.screen);
-                  }}
-                  className="block w-full px-4 py-2.5 text-left text-sm text-gray-800 hover:bg-gray-100 cursor-pointer"
+                  onClick={() => setSearchQuery('')}
+                  className="mt-2 text-xs font-semibold text-[#2260FF] hover:underline cursor-pointer"
                 >
-                  {item.label}
+                  Clear search
                 </button>
+              </div>
+            ) : (
+              filteredTips.map((tip) => (
+                <button
+                  key={tip.id}
+                  type="button"
+                  onClick={() => onNavigate('HealthTipsScreen')}
+                  className="flex w-full items-center justify-between gap-4 px-5 py-4 sm:px-6 text-left transition-colors hover:bg-slate-50 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500">
+                      <span>{tip.category}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span>{tip.readTime}</span>
+                    </p>
+                    <p className="mt-0.5 font-medium text-sm text-slate-900">{tip.title}</p>
+                    <p className="mt-0.5 text-xs text-slate-500 line-clamp-1">{tip.summary}</p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Right Column: Featured Care Team & Records */}
+        <div className="lg:col-span-5 space-y-5">
+          <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4">
+              <div>
+                <h3 className="font-display text-base font-semibold text-slate-900">
+                  Care Team Directory
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">Available specialists</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('FindDoctorScreen')}
+                className="min-h-[40px] px-2 text-xs font-semibold text-[#2260FF] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Find a doctor
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-200/80">
+              {FEATURED_DOCTORS.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="flex items-center justify-between gap-3 px-5 py-3.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <ResilientImage
+                      src={doc.avatar}
+                      alt={doc.name}
+                      className="h-11 w-11 shrink-0 rounded-full object-cover border border-slate-200"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">{doc.name}</p>
+                      <p className="truncate text-xs text-slate-500">
+                        {doc.specialty} · {doc.availability}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('AppointmentsScreen')}
+                    className="min-h-[40px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#2260FF] hover:text-[#2260FF] whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Book
+                  </button>
+                </div>
               ))}
             </div>
-          </>
-        )}
+          </div>
 
-        <div className="flex items-center justify-around rounded-[20px] bg-white py-2.5 px-3 shadow-lg border border-gray-100">
-          <button
-            type="button"
-            onClick={() => onNavigate('HomeScreen')}
-            aria-label="Home"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#DBEAFE] text-[#1E3A8A] hover:bg-blue-200 transition-colors cursor-pointer"
-          >
-            <Home className="h-6 w-6" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('AppointmentsScreen')}
-            aria-label="Appointments"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#DBEAFE] text-[#1E3A8A] hover:bg-blue-200 transition-colors cursor-pointer"
-          >
-            <Calendar className="h-6 w-6" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('PrescriptionsScreen')}
-            aria-label="Prescriptions"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#DBEAFE] text-[#1E3A8A] hover:bg-blue-200 transition-colors cursor-pointer"
-          >
-            <Pill className="h-6 w-6" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setMenuVisible((v) => !v)}
-            aria-label="More menu"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#DBEAFE] text-[#1E3A8A] hover:bg-blue-200 transition-colors cursor-pointer"
-          >
-            <Menu className="h-6 w-6" />
-          </button>
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-5">
+            <h3 className="font-display text-base font-semibold text-slate-900">
+              Records &amp; Coverage Shortcuts
+            </h3>
+            <div className="mt-3 divide-y divide-slate-100">
+              <button
+                type="button"
+                onClick={() => onNavigate('HealthHistoryScreen')}
+                className="flex w-full min-h-[48px] items-center justify-between py-2.5 text-left text-sm text-slate-700 hover:text-[#2260FF] cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <FileText className="h-4 w-4 text-slate-400" />
+                  <span className="font-medium">Health History &amp; Conditions</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('InsuranceScreen')}
+                className="flex w-full min-h-[48px] items-center justify-between py-2.5 text-left text-sm text-slate-700 hover:text-[#2260FF] cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Shield className="h-4 w-4 text-slate-400" />
+                  <span className="font-medium">Insurance Policy Card</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('FindDoctorScreen')}
+                className="flex w-full min-h-[48px] items-center justify-between py-2.5 text-left text-sm text-slate-700 hover:text-[#2260FF] cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Stethoscope className="h-4 w-4 text-slate-400" />
+                  <span className="font-medium">Specialist Directory</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

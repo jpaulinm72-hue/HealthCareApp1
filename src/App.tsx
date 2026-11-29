@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { ScreenName } from './types';
 import ErrorBoundary from './components/ErrorBoundary';
 import { FirebaseProvider } from './context/FirebaseContext';
-import ScreenHeader from './components/ScreenHeader';
+import AppShell from './components/AppShell';
 import WelcomeScreen from './screens/WelcomeScreen';
 import AuthScreen from './screens/AuthScreen';
 import LoginScreen from './screens/LoginScreen';
@@ -24,28 +24,31 @@ import SettingsScreen from './screens/SettingsScreen';
 import AppointmentsScreen from './screens/AppointmentsScreen';
 
 const SCREEN_TITLES: Partial<Record<ScreenName, string>> = {
+  HomeScreen: 'Overview',
   LoginScreen: 'Login',
   ForgotPassword: 'Reset Password',
   CreateAccount: 'Create Account',
   NotificationsScreen: 'Notifications',
-  UserDataScreen: 'User Data',
+  UserDataScreen: 'Health Intake',
   FindDoctorScreen: 'Find a Doctor',
   ProfileScreen: 'My Profile',
   PrescriptionsScreen: 'Prescriptions',
   LabResultsScreen: 'Lab Results',
-  InsuranceScreen: 'Insurance Info',
+  InsuranceScreen: 'Insurance',
   EmergencyScreen: 'Emergency',
-  ChatScreen: 'Chat with Dr. GPT',
+  ChatScreen: 'Dr. GPT Consult',
   HealthTipsScreen: 'Health Tips',
   HealthHistoryScreen: 'Health History',
   SettingsScreen: 'Settings',
   AppointmentsScreen: 'Appointments',
 };
 
-const HEADER_HIDDEN_SCREENS: Set<ScreenName> = new Set([
+const STANDALONE_SCREENS: Set<ScreenName> = new Set([
   'WelcomeScreen',
   'AuthScreen',
-  'HomeScreen',
+  'LoginScreen',
+  'CreateAccount',
+  'ForgotPassword',
 ]);
 
 const App: React.FC = () => {
@@ -65,37 +68,76 @@ const App: React.FC = () => {
     setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : ['HomeScreen']));
   }, []);
 
-  const showHeader = !HEADER_HIDDEN_SCREENS.has(currentScreen);
-  const title = SCREEN_TITLES[currentScreen] || '';
+  const title = SCREEN_TITLES[currentScreen] || 'Overview';
+
+  const renderStandalone = () => {
+    switch (currentScreen) {
+      case 'WelcomeScreen':
+        return <WelcomeScreen onReplace={replace} />;
+      case 'AuthScreen':
+        return <AuthScreen onNavigate={navigate} />;
+      case 'LoginScreen':
+        return <LoginScreen onNavigate={navigate} onBack={goBack} />;
+      case 'ForgotPassword':
+        return <ForgotPassword onNavigate={navigate} onBack={goBack} />;
+      case 'CreateAccount':
+        return <CreateAccount onNavigate={navigate} onBack={goBack} />;
+      default:
+        return null;
+    }
+  };
+
+  const renderPortalScreen = () => {
+    switch (currentScreen) {
+      case 'HomeScreen':
+        return <HomeScreen onNavigate={navigate} />;
+      case 'AppointmentsScreen':
+        return <AppointmentsScreen />;
+      case 'ChatScreen':
+        return <ChatScreen />;
+      case 'FindDoctorScreen':
+        return <FindDoctorScreen onNavigate={navigate} />;
+      case 'ProfileScreen':
+        return <ProfileScreen onNavigate={navigate} />;
+      case 'PrescriptionsScreen':
+        return <PrescriptionsScreen />;
+      case 'LabResultsScreen':
+        return <LabResultsScreen />;
+      case 'InsuranceScreen':
+        return <InsuranceScreen />;
+      case 'EmergencyScreen':
+        return <EmergencyScreen onGoBack={goBack} />;
+      case 'HealthTipsScreen':
+        return <HealthTipsScreen />;
+      case 'HealthHistoryScreen':
+        return <HealthHistoryScreen onNavigate={navigate} />;
+      case 'NotificationsScreen':
+        return <NotificationScreen />;
+      case 'SettingsScreen':
+        return <SettingsScreen onNavigate={navigate} />;
+      case 'UserDataScreen':
+        return <UserDataScreen onNavigate={navigate} />;
+      default:
+        return <HomeScreen onNavigate={navigate} />;
+    }
+  };
 
   return (
     <ErrorBoundary>
       <FirebaseProvider>
-        <div className="min-h-screen bg-[#EEF2F7] flex justify-center">
-          <div className="relative flex w-full max-w-[440px] min-h-screen flex-col bg-white shadow-xl overflow-hidden">
-            {showHeader && <ScreenHeader title={title} onBack={goBack} />}
-
-            {currentScreen === 'WelcomeScreen' && <WelcomeScreen onReplace={replace} />}
-            {currentScreen === 'AuthScreen' && <AuthScreen onNavigate={navigate} />}
-            {currentScreen === 'LoginScreen' && <LoginScreen onNavigate={navigate} />}
-            {currentScreen === 'ForgotPassword' && <ForgotPassword onNavigate={navigate} />}
-            {currentScreen === 'CreateAccount' && <CreateAccount onNavigate={navigate} />}
-            {currentScreen === 'NotificationsScreen' && <NotificationScreen />}
-            {currentScreen === 'UserDataScreen' && <UserDataScreen onNavigate={navigate} />}
-            {currentScreen === 'HomeScreen' && <HomeScreen onNavigate={navigate} />}
-            {currentScreen === 'FindDoctorScreen' && <FindDoctorScreen />}
-            {currentScreen === 'ProfileScreen' && <ProfileScreen onNavigate={navigate} />}
-            {currentScreen === 'PrescriptionsScreen' && <PrescriptionsScreen />}
-            {currentScreen === 'LabResultsScreen' && <LabResultsScreen />}
-            {currentScreen === 'InsuranceScreen' && <InsuranceScreen />}
-            {currentScreen === 'EmergencyScreen' && <EmergencyScreen onGoBack={goBack} />}
-            {currentScreen === 'ChatScreen' && <ChatScreen />}
-            {currentScreen === 'HealthTipsScreen' && <HealthTipsScreen />}
-            {currentScreen === 'HealthHistoryScreen' && <HealthHistoryScreen />}
-            {currentScreen === 'SettingsScreen' && <SettingsScreen onNavigate={navigate} />}
-            {currentScreen === 'AppointmentsScreen' && <AppointmentsScreen />}
-          </div>
-        </div>
+        {STANDALONE_SCREENS.has(currentScreen) ? (
+          renderStandalone()
+        ) : (
+          <AppShell
+            currentScreen={currentScreen}
+            title={title}
+            canGoBack={history.length > 1}
+            onNavigate={navigate}
+            onBack={goBack}
+          >
+            {renderPortalScreen()}
+          </AppShell>
+        )}
       </FirebaseProvider>
     </ErrorBoundary>
   );

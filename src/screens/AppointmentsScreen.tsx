@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Calendar, Clock, Plus, Search, Trash2, X } from 'lucide-react';
 import {
   collection,
   deleteDoc,
@@ -31,6 +31,7 @@ const AppointmentsScreen: React.FC = () => {
   });
   const [visible, setVisible] = useState(false);
   const [newAppointment, setNewAppointment] = useState({ title: '', date: '', time: '' });
+  const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -73,6 +74,19 @@ const AppointmentsScreen: React.FC = () => {
     }
   }, [appointments, useFirestore]);
 
+  const filteredAppointments = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = q
+      ? appointments.filter(
+          (a) =>
+            a.title.toLowerCase().includes(q) ||
+            a.date.toLowerCase().includes(q) ||
+            a.time.toLowerCase().includes(q)
+        )
+      : appointments;
+    return [...list].sort((a, b) => a.date.localeCompare(b.date));
+  }, [appointments, searchQuery]);
+
   const hideDialog = () => {
     setNewAppointment({ title: '', date: '', time: '' });
     setError('');
@@ -85,7 +99,7 @@ const AppointmentsScreen: React.FC = () => {
     const time = newAppointment.time.trim().slice(0, 32);
 
     if (!title || !date || !time) {
-      setError('Please fill all fields');
+      setError('Please fill in appointment title, date, and time.');
       return;
     }
 
@@ -132,94 +146,196 @@ const AppointmentsScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-1 flex-col bg-[#F5F5F5] p-5">
-      <h2 className="mb-3 text-center text-2xl font-bold text-[#2260FF]">Appointments</h2>
+    <div className="space-y-5">
+      {/* Header Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+            Appointments
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            <span className="font-mono tabular-nums">{appointments.length}</span> scheduled{' '}
+            {appointments.length === 1 ? 'visit' : 'visits'}
+            <span aria-hidden="true"> · </span>
+            <span>{useFirestore ? 'Synced with Firebase' : 'Saved locally'}</span>
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setVisible(true)}
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2260FF] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1a4fd6] whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Schedule Appointment</span>
+        </button>
+      </div>
 
       {authReady && !useFirestore && (
-        <div className="mb-4 flex items-center justify-between rounded-xl bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-xs text-[#2260FF]">
-          <span>Sign in to sync appointments to Firebase</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#2260FF]/20 bg-[#EFF4FF] px-4 py-3 text-sm text-slate-700">
+          <span>Sign in with Google to sync your appointments securely to Firebase.</span>
           <button
             type="button"
             onClick={() => loginWithGoogle().catch(() => {})}
-            className="ml-2 shrink-0 rounded-full bg-[#2260FF] px-3 py-1 font-semibold text-white hover:bg-[#1a4fd6] cursor-pointer"
+            className="min-h-[40px] self-start sm:self-auto rounded-xl bg-[#2260FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a4fd6] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Sign In
           </button>
         </div>
       )}
 
-      <div className="flex-1 space-y-2.5 overflow-y-auto">
-        {appointments.length === 0 ? (
-          <p className="mt-5 text-center text-sm text-gray-400">
-            No appointments yet. Add one!
-          </p>
-        ) : (
-          appointments.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between rounded-[10px] bg-white p-4 shadow-sm"
-            >
-              <div>
-                <p className="font-bold text-[#333]">{item.title}</p>
-                <p className="text-sm text-[#666]">{`${item.date} at ${item.time}`}</p>
-              </div>
+      {/* Search Bar & Appointment List */}
+      <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+        <div className="border-b border-slate-200/80 px-4 py-3 sm:px-6">
+          <div className="relative max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter by doctor, visit, or date..."
+              aria-label="Filter appointments"
+              className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-[#F6F8FB] pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-[#2260FF] focus:bg-white"
+            />
+          </div>
+        </div>
+
+        {filteredAppointments.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EFF4FF] text-[#2260FF] mb-3">
+              <Calendar className="h-6 w-6" />
+            </div>
+            <h3 className="font-display text-base font-semibold text-slate-900">
+              {appointments.length === 0 ? 'No appointments yet' : 'No matching appointments'}
+            </h3>
+            <p className="mt-1 max-w-xs text-sm text-slate-500">
+              {appointments.length === 0
+                ? 'Schedule your next consultation, checkup, or follow-up visit.'
+                : 'Try adjusting your search query or schedule a new appointment.'}
+            </p>
+            {appointments.length === 0 && (
               <button
                 type="button"
-                onClick={() => deleteAppointment(item.id)}
-                aria-label="Delete appointment"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FFCDD2] text-red-700 hover:bg-red-200 cursor-pointer"
+                onClick={() => setVisible(true)}
+                className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2260FF] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1a4fd6] cursor-pointer"
               >
-                <Trash2 className="h-4 w-4" />
+                <Plus className="h-4 w-4" />
+                <span>Add First Appointment</span>
               </button>
-            </div>
-          ))
+            )}
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-200/80">
+            {filteredAppointments.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-4 px-4 py-4 sm:px-6 transition-colors hover:bg-slate-50/70"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#2260FF]">
+                    <Calendar className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm sm:text-base font-semibold text-slate-900">
+                      {item.title}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                      <span className="font-mono tabular-nums">{item.date}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        {item.time}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => deleteAppointment(item.id)}
+                  aria-label={`Delete ${item.title}`}
+                  className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={() => setVisible(true)}
-        className="mt-5 w-full rounded-full bg-[#2260FF] py-3 text-sm font-semibold text-white hover:bg-[#1a4fd6] transition-colors cursor-pointer"
-      >
-        Add Appointment
-      </button>
-
+      {/* Add Appointment Modal */}
       {visible && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="text-lg font-semibold text-gray-900 mb-3">Add Appointment</h3>
-            {error && <p className="mb-2 text-xs text-red-600">{error}</p>}
-
-            <input
-              type="text"
-              maxLength={160}
-              placeholder="Title"
-              value={newAppointment.title}
-              onChange={(e) => setNewAppointment({ ...newAppointment, title: e.target.value })}
-              className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#2260FF]"
-            />
-            <input
-              type="text"
-              maxLength={32}
-              placeholder="Date (e.g., 2024-11-30)"
-              value={newAppointment.date}
-              onChange={(e) => setNewAppointment({ ...newAppointment, date: e.target.value })}
-              className="mb-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#2260FF]"
-            />
-            <input
-              type="text"
-              maxLength={32}
-              placeholder="Time (e.g., 14:30)"
-              value={newAppointment.time}
-              onChange={(e) => setNewAppointment({ ...newAppointment, time: e.target.value })}
-              className="mb-4 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#2260FF]"
-            />
-
-            <div className="flex justify-end gap-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-display text-lg font-semibold text-slate-900">
+                Schedule Appointment
+              </h3>
               <button
                 type="button"
                 onClick={hideDialog}
-                className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 cursor-pointer"
+                aria-label="Close modal"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {error && (
+              <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {error}
+              </div>
+            )}
+
+            <div className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Visit Title or Doctor
+                </label>
+                <input
+                  type="text"
+                  maxLength={160}
+                  placeholder="e.g., Cardiology Follow-up with Dr. Smith"
+                  value={newAppointment.title}
+                  onChange={(e) => setNewAppointment({ ...newAppointment, title: e.target.value })}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2260FF]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Date</label>
+                  <input
+                    type="date"
+                    maxLength={32}
+                    value={newAppointment.date}
+                    onChange={(e) =>
+                      setNewAppointment({ ...newAppointment, date: e.target.value })
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-[#2260FF]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Time</label>
+                  <input
+                    type="time"
+                    maxLength={32}
+                    value={newAppointment.time}
+                    onChange={(e) =>
+                      setNewAppointment({ ...newAppointment, time: e.target.value })
+                    }
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-[#2260FF]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={hideDialog}
+                className="min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
               >
                 Cancel
               </button>
@@ -227,9 +343,9 @@ const AppointmentsScreen: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={addAppointment}
-                className="rounded-lg bg-[#2260FF] px-4 py-2 text-sm font-medium text-white hover:bg-[#1a4fd6] disabled:opacity-60 cursor-pointer"
+                className="min-h-[44px] rounded-xl bg-[#2260FF] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1a4fd6] disabled:opacity-60 cursor-pointer"
               >
-                {saving ? 'Saving...' : 'Save'}
+                {saving ? 'Saving...' : 'Save Appointment'}
               </button>
             </div>
           </div>

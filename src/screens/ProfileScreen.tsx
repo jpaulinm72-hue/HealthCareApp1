@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, User } from 'lucide-react';
+import { Camera, Trash2, User } from 'lucide-react';
 import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { ProfileInfo, ScreenName } from '../types';
 import { deleteCurrentAccount, loginWithGoogle } from '../services/authService';
@@ -152,57 +152,49 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
     }
   };
 
-  const personalFields: Array<{ key: keyof ProfileInfo; label: string; maxLength: number }> = [
-    { key: 'name', label: 'name', maxLength: 120 },
-    { key: 'gender', label: 'gender', maxLength: 32 },
-    { key: 'dateOfBirth', label: 'date Of Birth', maxLength: 32 },
-    { key: 'email', label: 'email', maxLength: 200 },
-    { key: 'phone', label: 'phone', maxLength: 40 },
-    { key: 'height', label: 'height', maxLength: 32 },
-    { key: 'weight', label: 'weight', maxLength: 32 },
+  const personalFields: Array<{
+    key: keyof ProfileInfo;
+    label: string;
+    maxLength: number;
+    mono?: boolean;
+  }> = [
+    { key: 'name', label: 'Full Name', maxLength: 120 },
+    { key: 'gender', label: 'Gender', maxLength: 32 },
+    { key: 'dateOfBirth', label: 'Date of Birth', maxLength: 32, mono: true },
+    { key: 'email', label: 'Email', maxLength: 200 },
+    { key: 'phone', label: 'Phone', maxLength: 40, mono: true },
+    { key: 'height', label: 'Height', maxLength: 32, mono: true },
+    { key: 'weight', label: 'Weight', maxLength: 32, mono: true },
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto bg-white p-5">
-      {/* Avatar */}
-      <div className="flex justify-center">
-        <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-[#E8F0FE] overflow-hidden">
-          {profileInfo.avatar ? (
-            <img
-              src={profileInfo.avatar}
-              alt="Profile Avatar"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <User className="h-12 w-12 text-[#2260FF]" />
-          )}
-          {isEditing && (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Upload avatar"
-              className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full bg-[#ddd] text-gray-800 shadow cursor-pointer"
-            >
-              <Camera className="h-4 w-4" />
-            </button>
-          )}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleImageUpload}
-            className="hidden"
-          />
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+            My Profile
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Manage personal details, biometrics, and account preferences
+          </p>
         </div>
+
+        <button
+          type="button"
+          onClick={handleToggleEdit}
+          className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#2260FF] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1a4fd6] whitespace-nowrap self-start sm:self-auto cursor-pointer"
+        >
+          {isEditing ? 'Save Changes' : 'Edit Profile'}
+        </button>
       </div>
 
       {authReady && !useFirestore && (
-        <div className="mt-4 flex items-center justify-between rounded-xl bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-xs text-[#2260FF]">
-          <span>Sign in to sync profile to Firebase</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#2260FF]/20 bg-[#EFF4FF] px-4 py-3 text-sm text-slate-700">
+          <span>Sign in with Google to sync your profile details across devices.</span>
           <button
             type="button"
             onClick={() => loginWithGoogle().catch(() => {})}
-            className="ml-2 shrink-0 rounded-full bg-[#2260FF] px-3 py-1 font-semibold text-white hover:bg-[#1a4fd6] cursor-pointer"
+            className="min-h-[40px] self-start sm:self-auto rounded-xl bg-[#2260FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a4fd6] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Sign In
           </button>
@@ -210,87 +202,171 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
       )}
 
       {statusMessage && (
-        <div className="mt-4 rounded-lg bg-blue-50 px-3 py-2 text-center text-xs text-[#2260FF]">
+        <div className="rounded-xl border border-[#2260FF]/20 bg-[#EFF4FF] px-4 py-3 text-xs font-medium text-[#2260FF]">
           {statusMessage}
         </div>
       )}
 
-      {/* Personal Information */}
-      <div className="mt-5">
-        <h2 className="text-lg font-bold text-gray-900 mb-3">Personal Information</h2>
-        {personalFields.map(({ key, label, maxLength }) => (
-          <div key={key} className="mb-3">
-            <label className="block text-xs font-bold capitalize text-[#333]">{label}</label>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Identity Summary Card */}
+        <aside className="lg:col-span-4 rounded-2xl border border-slate-200/90 bg-white p-6 flex flex-col items-center text-center">
+          <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-[#EFF4FF] overflow-hidden border border-slate-200">
+            {profileInfo.avatar ? (
+              <img
+                src={profileInfo.avatar}
+                alt="Profile Avatar"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <User className="h-11 w-11 text-[#2260FF]" />
+            )}
+            {isEditing && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Upload avatar"
+                className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-white shadow cursor-pointer"
+              >
+                <Camera className="h-4 w-4" />
+              </button>
+            )}
             <input
-              type="text"
-              maxLength={maxLength}
-              disabled={!isEditing}
-              value={String(profileInfo[key])}
-              onChange={(e) => handleInputChange(key, e.target.value)}
-              className="mt-1 w-full border-b border-gray-300 pb-1.5 text-sm text-gray-800 disabled:bg-transparent disabled:text-gray-600 outline-none focus:border-[#2260FF]"
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              className="hidden"
             />
           </div>
-        ))}
 
-        <div className="flex items-center justify-between py-2">
-          <span className="text-sm font-bold text-[#333]">Smokes?</span>
-          <input
-            type="checkbox"
-            disabled={!isEditing}
-            checked={profileInfo.smokes}
-            onChange={(e) => handleInputChange('smokes', e.target.checked)}
-            className="h-4 w-4 accent-[#2260FF]"
-          />
-        </div>
+          <h3 className="mt-4 font-display text-lg font-bold text-slate-900">
+            {profileInfo.name || 'Patient'}
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">{profileInfo.email}</p>
 
-        <div className="flex items-center justify-between py-2">
-          <span className="text-sm font-bold text-[#333]">Drinks Alcohol?</span>
-          <input
-            type="checkbox"
-            disabled={!isEditing}
-            checked={profileInfo.drinksAlcohol}
-            onChange={(e) => handleInputChange('drinksAlcohol', e.target.checked)}
-            className="h-4 w-4 accent-[#2260FF]"
-          />
-        </div>
-      </div>
+          <div className="mt-5 w-full grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-left">
+            <div>
+              <p className="text-[11px] text-slate-400">Height</p>
+              <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                {profileInfo.height || '—'}
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] text-slate-400">Weight</p>
+              <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                {profileInfo.weight || '—'}
+              </p>
+            </div>
+          </div>
 
-      <div className="mt-6 space-y-2.5">
-        <button
-          type="button"
-          onClick={handleToggleEdit}
-          className="w-full rounded-full bg-[#2260FF] py-3 text-sm font-semibold text-white hover:bg-[#1a4fd6] transition-colors cursor-pointer"
-        >
-          {isEditing ? 'Save Changes' : 'Edit Profile'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setConfirmDelete(true)}
-          className="w-full rounded-full bg-[#FF5733] py-3 text-sm font-semibold text-white hover:bg-[#e54925] transition-colors cursor-pointer"
-        >
-          Delete Account
-        </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('UserDataScreen')}
+            className="mt-5 w-full min-h-[42px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-[#2260FF] hover:text-[#2260FF] transition-colors cursor-pointer"
+          >
+            Update Health Intake
+          </button>
+        </aside>
+
+        {/* Personal & Lifestyle Form */}
+        <section className="lg:col-span-8 rounded-2xl border border-slate-200/90 bg-white p-6 space-y-6">
+          <div>
+            <h3 className="font-display text-base font-semibold text-slate-900 mb-4">
+              Personal Information
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {personalFields.map(({ key, label, maxLength, mono }) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium text-slate-600 mb-1.5">{label}</label>
+                  <input
+                    type="text"
+                    maxLength={maxLength}
+                    disabled={!isEditing}
+                    value={String(profileInfo[key])}
+                    onChange={(e) => handleInputChange(key, e.target.value)}
+                    className={`min-h-[44px] w-full rounded-xl border px-3.5 py-2 text-sm outline-none transition-colors ${
+                      mono ? 'font-mono tabular-nums' : ''
+                    } ${
+                      isEditing
+                        ? 'border-slate-300 bg-white text-slate-900 focus:border-[#2260FF]'
+                        : 'border-slate-200/70 bg-[#F6F8FB] text-slate-700'
+                    }`}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="border-t border-slate-200/80 pt-5 space-y-3">
+            <h3 className="font-display text-base font-semibold text-slate-900">
+              Lifestyle Indicators
+            </h3>
+            <label className="flex min-h-[44px] items-center justify-between rounded-xl border border-slate-200/80 px-4 py-2.5 text-sm text-slate-800 cursor-pointer">
+              <span className="font-medium">Smokes tobacco</span>
+              <input
+                type="checkbox"
+                disabled={!isEditing}
+                checked={profileInfo.smokes}
+                onChange={(e) => handleInputChange('smokes', e.target.checked)}
+                className="h-4 w-4 accent-[#2260FF]"
+              />
+            </label>
+
+            <label className="flex min-h-[44px] items-center justify-between rounded-xl border border-slate-200/80 px-4 py-2.5 text-sm text-slate-800 cursor-pointer">
+              <span className="font-medium">Drinks alcohol</span>
+              <input
+                type="checkbox"
+                disabled={!isEditing}
+                checked={profileInfo.drinksAlcohol}
+                onChange={(e) => handleInputChange('drinksAlcohol', e.target.checked)}
+                className="h-4 w-4 accent-[#2260FF]"
+              />
+            </label>
+          </div>
+
+          <div className="border-t border-slate-200/80 pt-5 flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Delete Account</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleEdit}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#2260FF] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1a4fd6] transition-colors cursor-pointer"
+            >
+              {isEditing ? 'Save Changes' : 'Edit Profile'}
+            </button>
+          </div>
+        </section>
       </div>
 
       {confirmDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete Account</h3>
-            <p className="text-sm text-gray-600 mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <h3 className="font-display text-lg font-semibold text-slate-900 mb-2">
+              Delete Account
+            </h3>
+            <p className="text-sm text-slate-600 mb-5">
               Are you sure you want to delete your account? This action cannot be undone.
             </p>
-            <div className="flex justify-end gap-3">
+            <div className="flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setConfirmDelete(false)}
-                className="px-4 py-2 text-sm font-medium text-gray-600 cursor-pointer"
+                className="min-h-[42px] rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleDeleteAccount}
-                className="rounded-lg bg-[#FF5733] px-4 py-2 text-sm font-medium text-white cursor-pointer"
+                className="min-h-[42px] rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 cursor-pointer"
               >
                 Delete
               </button>
