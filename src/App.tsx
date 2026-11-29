@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { ScreenName } from './types';
+import ErrorBoundary from './components/ErrorBoundary';
+import { FirebaseProvider } from './context/FirebaseContext';
 import ScreenHeader from './components/ScreenHeader';
 import WelcomeScreen from './screens/WelcomeScreen';
 import AuthScreen from './screens/AuthScreen';
@@ -67,31 +69,35 @@ const App: React.FC = () => {
   const title = SCREEN_TITLES[currentScreen] || '';
 
   return (
-    <div className="min-h-screen bg-[#EEF2F7] flex justify-center">
-      <div className="relative flex w-full max-w-[440px] min-h-screen flex-col bg-white shadow-xl overflow-hidden">
-        {showHeader && <ScreenHeader title={title} onBack={goBack} />}
+    <ErrorBoundary>
+      <FirebaseProvider>
+        <div className="min-h-screen bg-[#EEF2F7] flex justify-center">
+          <div className="relative flex w-full max-w-[440px] min-h-screen flex-col bg-white shadow-xl overflow-hidden">
+            {showHeader && <ScreenHeader title={title} onBack={goBack} />}
 
-        {currentScreen === 'WelcomeScreen' && <WelcomeScreen onReplace={replace} />}
-        {currentScreen === 'AuthScreen' && <AuthScreen onNavigate={navigate} />}
-        {currentScreen === 'LoginScreen' && <LoginScreen onNavigate={navigate} />}
-        {currentScreen === 'ForgotPassword' && <ForgotPassword onNavigate={navigate} />}
-        {currentScreen === 'CreateAccount' && <CreateAccount onNavigate={navigate} />}
-        {currentScreen === 'NotificationsScreen' && <NotificationScreen />}
-        {currentScreen === 'UserDataScreen' && <UserDataScreen onNavigate={navigate} />}
-        {currentScreen === 'HomeScreen' && <HomeScreen onNavigate={navigate} />}
-        {currentScreen === 'FindDoctorScreen' && <FindDoctorScreen />}
-        {currentScreen === 'ProfileScreen' && <ProfileScreen onNavigate={navigate} />}
-        {currentScreen === 'PrescriptionsScreen' && <PrescriptionsScreen />}
-        {currentScreen === 'LabResultsScreen' && <LabResultsScreen />}
-        {currentScreen === 'InsuranceScreen' && <InsuranceScreen />}
-        {currentScreen === 'EmergencyScreen' && <EmergencyScreen onGoBack={goBack} />}
-        {currentScreen === 'ChatScreen' && <ChatScreen />}
-        {currentScreen === 'HealthTipsScreen' && <HealthTipsScreen />}
-        {currentScreen === 'HealthHistoryScreen' && <HealthHistoryScreen />}
-        {currentScreen === 'SettingsScreen' && <SettingsScreen onNavigate={navigate} />}
-        {currentScreen === 'AppointmentsScreen' && <AppointmentsScreen />}
-      </div>
-    </div>
+            {currentScreen === 'WelcomeScreen' && <WelcomeScreen onReplace={replace} />}
+            {currentScreen === 'AuthScreen' && <AuthScreen onNavigate={navigate} />}
+            {currentScreen === 'LoginScreen' && <LoginScreen onNavigate={navigate} />}
+            {currentScreen === 'ForgotPassword' && <ForgotPassword onNavigate={navigate} />}
+            {currentScreen === 'CreateAccount' && <CreateAccount onNavigate={navigate} />}
+            {currentScreen === 'NotificationsScreen' && <NotificationScreen />}
+            {currentScreen === 'UserDataScreen' && <UserDataScreen onNavigate={navigate} />}
+            {currentScreen === 'HomeScreen' && <HomeScreen onNavigate={navigate} />}
+            {currentScreen === 'FindDoctorScreen' && <FindDoctorScreen />}
+            {currentScreen === 'ProfileScreen' && <ProfileScreen onNavigate={navigate} />}
+            {currentScreen === 'PrescriptionsScreen' && <PrescriptionsScreen />}
+            {currentScreen === 'LabResultsScreen' && <LabResultsScreen />}
+            {currentScreen === 'InsuranceScreen' && <InsuranceScreen />}
+            {currentScreen === 'EmergencyScreen' && <EmergencyScreen onGoBack={goBack} />}
+            {currentScreen === 'ChatScreen' && <ChatScreen />}
+            {currentScreen === 'HealthTipsScreen' && <HealthTipsScreen />}
+            {currentScreen === 'HealthHistoryScreen' && <HealthHistoryScreen />}
+            {currentScreen === 'SettingsScreen' && <SettingsScreen onNavigate={navigate} />}
+            {currentScreen === 'AppointmentsScreen' && <AppointmentsScreen />}
+          </div>
+        </div>
+      </FirebaseProvider>
+    </ErrorBoundary>
   );
 };
 

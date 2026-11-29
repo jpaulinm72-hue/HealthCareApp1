@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bell, Calendar, Home, Menu, Phone, Pill, User } from 'lucide-react';
 import { ScreenName } from '../types';
+import { useFirebase } from '../context/FirebaseContext';
 
 interface HomeScreenProps {
   onNavigate: (screen: ScreenName) => void;
@@ -14,9 +15,12 @@ const HEALTH_TIPS = [
 ];
 
 const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
+  const { user } = useFirebase();
   const [menuVisible, setMenuVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const firstName = user?.displayName?.split(' ')[0] || 'John';
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -63,7 +67,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
           </button>
         </div>
 
-        <h1 className="text-3xl font-bold text-white mt-2">Hello, John!</h1>
+        <h1 className="text-3xl font-bold text-white mt-2">Hello, {firstName}!</h1>
         <p className="text-sm text-[#D0D9FF] mt-1">Let’s prioritize your health today.</p>
       </div>
 

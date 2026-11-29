@@ -1,7 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, User } from 'lucide-react';
+import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { ProfileInfo, ScreenName } from '../types';
-import { deleteCurrentAccount } from '../services/authService';
+import { deleteCurrentAccount, loginWithGoogle } from '../services/authService';
+import { useFirebase } from '../context/FirebaseContext';
+import { db, handleFirestoreError, OperationType } from '../firebase';
 
 interface ProfileScreenProps {
   onNavigate: (screen: ScreenName) => void;
@@ -33,6 +36,9 @@ const defaultProfile: ProfileInfo = {
 };
 
 const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
+  const { user, authReady, ensureUserProfile } = useFirebase();
+  const useFirestore = Boolean(authReady && user && user.emailVerified);
+
   const [isEditing, setIsEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
@@ -47,17 +53,73 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
     }
   });
 
+  useEffect(() => {
+    if (!useFirestore || !user) return;
+    const userPath = `users/${user.uid}`;
+    const unsubscribe = onSnapshot(
+      doc(db, 'users', user.uid),
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          setProfileInfo((prev) => ({
+            ...prev,
+            name: String(data.name || user.displayName || prev.name),
+            gender: String(data.gender ?? prev.gender),
+            dateOfBirth: String(data.dateOfBirth ?? prev.dateOfBirth),
+            email: String(data.email || user.email || prev.email),
+            phone: String(data.phone ?? prev.phone),
+            height: String(data.height ?? prev.height),
+            weight: String(data.weight ?? prev.weight),
+            smokes: Boolean(data.smokes),
+            drinksAlcohol: Boolean(data.drinksAlcohol),
+            avatar: String(data.avatar || user.photoURL || ''),
+          }));
+        }
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.GET, userPath);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [useFirestore, user]);
+
   const handleInputChange = <K extends keyof ProfileInfo>(key: K, value: ProfileInfo[K]) => {
     setProfileInfo((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleToggleEdit = () => {
+  const handleToggleEdit = async () => {
     if (isEditing) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(profileInfo));
-        setStatusMessage('Profile changes saved.');
-      } catch {
-        // ignore
+      if (useFirestore && user) {
+        const userPath = `users/${user.uid}`;
+        try {
+          await ensureUserProfile(user);
+          const safeAvatar =
+            profileInfo.avatar.length <= 2048 ? profileInfo.avatar : user.photoURL || '';
+          await updateDoc(doc(db, 'users', user.uid), {
+            name: profileInfo.name.slice(0, 120),
+            gender: profileInfo.gender.slice(0, 32),
+            dateOfBirth: profileInfo.dateOfBirth.slice(0, 32),
+            email: profileInfo.email.slice(0, 200),
+            phone: profileInfo.phone.slice(0, 40),
+            height: profileInfo.height.slice(0, 32),
+            weight: profileInfo.weight.slice(0, 32),
+            smokes: Boolean(profileInfo.smokes),
+            drinksAlcohol: Boolean(profileInfo.drinksAlcohol),
+            avatar: safeAvatar.slice(0, 2048),
+            updatedAt: serverTimestamp(),
+          });
+          setStatusMessage('Profile saved to cloud.');
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, userPath);
+        }
+      } else {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(profileInfo));
+          setStatusMessage('Profile changes saved.');
+        } catch {
+          // ignore
+        }
       }
     } else {
       setStatusMessage('');
@@ -83,19 +145,21 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
       setConfirmDelete(false);
       onNavigate('LoginScreen');
     } catch {
-      setStatusMessage('Failed to delete account. Please try again.');
+      setStatusMessage(
+        'Failed to delete account. Please sign in again recently before deleting your account.'
+      );
       setConfirmDelete(false);
     }
   };
 
-  const personalFields: Array<{ key: keyof ProfileInfo; label: string }> = [
-    { key: 'name', label: 'name' },
-    { key: 'gender', label: 'gender' },
-    { key: 'dateOfBirth', label: 'date Of Birth' },
-    { key: 'email', label: 'email' },
-    { key: 'phone', label: 'phone' },
-    { key: 'height', label: 'height' },
-    { key: 'weight', label: 'weight' },
+  const personalFields: Array<{ key: keyof ProfileInfo; label: string; maxLength: number }> = [
+    { key: 'name', label: 'name', maxLength: 120 },
+    { key: 'gender', label: 'gender', maxLength: 32 },
+    { key: 'dateOfBirth', label: 'date Of Birth', maxLength: 32 },
+    { key: 'email', label: 'email', maxLength: 200 },
+    { key: 'phone', label: 'phone', maxLength: 40 },
+    { key: 'height', label: 'height', maxLength: 32 },
+    { key: 'weight', label: 'weight', maxLength: 32 },
   ];
 
   return (
@@ -132,6 +196,19 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
         </div>
       </div>
 
+      {authReady && !useFirestore && (
+        <div className="mt-4 flex items-center justify-between rounded-xl bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-xs text-[#2260FF]">
+          <span>Sign in to sync profile to Firebase</span>
+          <button
+            type="button"
+            onClick={() => loginWithGoogle().catch(() => {})}
+            className="ml-2 shrink-0 rounded-full bg-[#2260FF] px-3 py-1 font-semibold text-white hover:bg-[#1a4fd6] cursor-pointer"
+          >
+            Sign In
+          </button>
+        </div>
+      )}
+
       {statusMessage && (
         <div className="mt-4 rounded-lg bg-blue-50 px-3 py-2 text-center text-xs text-[#2260FF]">
           {statusMessage}
@@ -141,11 +218,12 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
       {/* Personal Information */}
       <div className="mt-5">
         <h2 className="text-lg font-bold text-gray-900 mb-3">Personal Information</h2>
-        {personalFields.map(({ key, label }) => (
+        {personalFields.map(({ key, label, maxLength }) => (
           <div key={key} className="mb-3">
             <label className="block text-xs font-bold capitalize text-[#333]">{label}</label>
             <input
               type="text"
+              maxLength={maxLength}
               disabled={!isEditing}
               value={String(profileInfo[key])}
               onChange={(e) => handleInputChange(key, e.target.value)}

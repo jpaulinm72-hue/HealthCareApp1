@@ -55,6 +55,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigate }) => {
         case 'auth/invalid-email':
           setErrorMessage('Please enter a valid email address.');
           break;
+        case 'auth/operation-not-allowed':
+          setErrorMessage(
+            'Email/Password sign-in is not enabled in Firebase Console yet. Please sign in with Google below or enable Email/Password in Authentication > Sign-in method.'
+          );
+          break;
         default:
           setErrorMessage('Login failed. Please try again later.');
       }

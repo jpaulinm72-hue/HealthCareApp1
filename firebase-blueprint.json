@@ -1,0 +1,229 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user healthcare profile and personal details",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "gender": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "height": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "weight": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "smokes": {
+          "type": "boolean"
+        },
+        "drinksAlcohol": {
+          "type": "boolean"
+        },
+        "avatar": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "email",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Scheduled healthcare appointment belonging to a user",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the appointment owner",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "time": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "date",
+        "time",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HealthIntake": {
+      "title": "HealthIntake",
+      "description": "Summary of user health intake wizard responses",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "goalWeight": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "preferredWorkoutType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "stressCopingMechanisms": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "selfEsteemLevel": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "dietType": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "exerciseFrequency": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "allergies": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "medications": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Dr. GPT consultation chat message belonging to a user",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["user", "bot"],
+          "maxLength": 16
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sender",
+        "text",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private healthcare user profile documents keyed by Firebase Auth UID"
+    },
+    "/users/{userId}/appointments/{appointmentId}": {
+      "schema": {
+        "$ref": "#/entities/Appointment"
+      },
+      "description": "User appointment subcollection documents"
+    },
+    "/users/{userId}/intake/{intakeId}": {
+      "schema": {
+        "$ref": "#/entities/HealthIntake"
+      },
+      "description": "User health intake summary subcollection documents"
+    },
+    "/users/{userId}/chats/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "User Dr. GPT consultation chat messages"
+    }
+  }
+}

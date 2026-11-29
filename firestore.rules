@@ -1,0 +1,222 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'gender', 'dateOfBirth', 'email', 'phone',
+          'height', 'weight', 'smokes', 'drinksAlcohol', 'avatar',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && (!('gender' in data) || (data.gender is string && data.gender.size() <= 32))
+        && (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 32))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('height' in data) || (data.height is string && data.height.size() <= 32))
+        && (!('weight' in data) || (data.weight is string && data.weight.size() <= 32))
+        && (!('smokes' in data) || data.smokes is bool)
+        && (!('drinksAlcohol' in data) || data.drinksAlcohol is bool)
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 2048))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'date', 'time', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'date', 'time', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 32
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHealthIntake(data, userId) {
+      return data.keys().hasAll(['ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'goalWeight', 'preferredWorkoutType', 'stressCopingMechanisms',
+          'selfEsteemLevel', 'dietType', 'exerciseFrequency', 'allergies',
+          'medications', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && (!('goalWeight' in data) || (data.goalWeight is string && data.goalWeight.size() <= 32))
+        && (!('preferredWorkoutType' in data) || (data.preferredWorkoutType is string && data.preferredWorkoutType.size() <= 64))
+        && (!('stressCopingMechanisms' in data) || (data.stressCopingMechanisms is string && data.stressCopingMechanisms.size() <= 300))
+        && (!('selfEsteemLevel' in data) || (data.selfEsteemLevel is string && data.selfEsteemLevel.size() <= 32))
+        && (!('dietType' in data) || (data.dietType is string && data.dietType.size() <= 100))
+        && (!('exerciseFrequency' in data) || (data.exerciseFrequency is string && data.exerciseFrequency.size() <= 64))
+        && (!('allergies' in data) || (data.allergies is string && data.allergies.size() <= 300))
+        && (!('medications' in data) || (data.medications is string && data.medications.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'sender', 'text', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'sender', 'text', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.sender is string && data.sender in ['user', 'bot'] && data.sender.size() <= 16
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isVerifiedOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && isVerifiedOwner(userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'gender', 'dateOfBirth', 'email', 'phone',
+          'height', 'weight', 'smokes', 'drinksAlcohol', 'avatar', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /appointments/{appointmentId} {
+        allow get: if isValidId(userId)
+          && isValidId(appointmentId)
+          && isVerifiedOwner(userId)
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(appointmentId)
+          && isVerifiedOwner(userId)
+          && isValidAppointment(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow update: if isValidId(userId)
+          && isValidId(appointmentId)
+          && isValidAppointment(incoming(), userId)
+          && isVerifiedOwner(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'time', 'updatedAt'])
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow delete: if isValidId(userId)
+          && isValidId(appointmentId)
+          && isVerifiedOwner(userId)
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+      }
+
+      match /intake/{intakeId} {
+        allow get: if isValidId(userId)
+          && isValidId(intakeId)
+          && isVerifiedOwner(userId)
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(intakeId)
+          && isVerifiedOwner(userId)
+          && isValidHealthIntake(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow update: if isValidId(userId)
+          && isValidId(intakeId)
+          && isValidHealthIntake(incoming(), userId)
+          && isVerifiedOwner(userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'goalWeight', 'preferredWorkoutType', 'stressCopingMechanisms',
+            'selfEsteemLevel', 'dietType', 'exerciseFrequency',
+            'allergies', 'medications', 'updatedAt'
+          ])
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow delete: if isValidId(userId)
+          && isValidId(intakeId)
+          && isVerifiedOwner(userId)
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+      }
+
+      match /chats/{messageId} {
+        allow get: if isValidId(userId)
+          && isValidId(messageId)
+          && isVerifiedOwner(userId)
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow list: if isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(messageId)
+          && isVerifiedOwner(userId)
+          && isValidChatMessage(incoming(), userId)
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId)
+          && isValidId(messageId)
+          && isVerifiedOwner(userId)
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

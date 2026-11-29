@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { ScreenName, UserHealthFormData } from '../types';
+import { useFirebase } from '../context/FirebaseContext';
+import { db, handleFirestoreError, OperationType } from '../firebase';
 
 interface UserDataScreenProps {
   onNavigate: (screen: ScreenName) => void;
@@ -156,6 +159,7 @@ const ToggleRow: React.FC<{
 );
 
 const UserDataScreen: React.FC<UserDataScreenProps> = ({ onNavigate }) => {
+  const { user, authReady, ensureUserProfile } = useFirebase();
   const [currentStage, setCurrentStage] = useState(1);
   const [submittedNotice, setSubmittedNotice] = useState(false);
   const [formData, setFormData] = useState<UserHealthFormData>(() => {
@@ -181,12 +185,48 @@ const UserDataScreen: React.FC<UserDataScreenProps> = ({ onNavigate }) => {
     }));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     try {
       localStorage.setItem('drgpt_user_health_data', JSON.stringify(formData));
     } catch {
       // ignore
     }
+
+    if (authReady && user && user.emailVerified) {
+      const intakePath = `users/${user.uid}/intake/summary`;
+      const intakeRef = doc(db, 'users', user.uid, 'intake', 'summary');
+      const payload = {
+        goalWeight: formData.fitnessGoals.goalWeight.slice(0, 32),
+        preferredWorkoutType: formData.fitnessGoals.preferredWorkoutType.slice(0, 64),
+        stressCopingMechanisms: formData.mentalWellbeing.stressCopingMechanisms.slice(0, 300),
+        selfEsteemLevel: formData.mentalWellbeing.selfEsteemLevel.slice(0, 32),
+        dietType: formData.lifestyle.dietType.slice(0, 100),
+        exerciseFrequency: formData.lifestyle.exerciseFrequency.slice(0, 64),
+        allergies: formData.medicalHistory.allergies.slice(0, 300),
+        medications: formData.medicalHistory.medications.slice(0, 300),
+      };
+
+      try {
+        await ensureUserProfile(user);
+        const existingSnap = await getDoc(intakeRef);
+        if (existingSnap.exists()) {
+          await updateDoc(intakeRef, {
+            ...payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(intakeRef, {
+            ownerId: user.uid,
+            ...payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, intakePath);
+      }
+    }
+
     setSubmittedNotice(true);
     setTimeout(() => {
       onNavigate('HomeScreen');

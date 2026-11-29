@@ -74,6 +74,11 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ onNavigate }) => {
         setErrors({ email: 'Please provide a valid email address.' });
       } else if (code === 'auth/weak-password') {
         setErrors({ password: 'Password should be stronger.' });
+      } else if (code === 'auth/operation-not-allowed') {
+        setErrors({
+          email:
+            'Email/Password sign-up is not enabled in Firebase Console yet. Please sign up with Google below or enable Email/Password in Authentication > Sign-in method.',
+        });
       } else {
         setErrors({ email: 'An unexpected error occurred. Please try again.' });
       }
