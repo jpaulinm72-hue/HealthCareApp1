@@ -5,14 +5,17 @@ import {
   Calendar,
   ChevronRight,
   FileText,
+  Hospital,
+  MapPin,
   MessageSquare,
   Pill,
   Search,
   Shield,
   Stethoscope,
 } from 'lucide-react';
-import { ScreenName } from '../types';
+import { AppointmentPrefill, ScreenName } from '../types';
 import { useFirebase } from '../context/FirebaseContext';
+import { useCareData } from '../context/CareDataContext';
 import ResilientImage from '../components/ResilientImage';
 import heroCareImg from '../assets/images/hero_care_portal_1795973035090.jpg';
 import wellnessNutritionImg from '../assets/images/wellness_nutrition_1795973036180.jpg';
@@ -22,6 +25,7 @@ import doctorGeneralImg from '../assets/images/doctor_general_1795973035917.jpg'
 
 interface HomeScreenProps {
   onNavigate: (screen: ScreenName) => void;
+  onBookWithPrefill?: (prefill: AppointmentPrefill) => void;
 }
 
 const HEALTH_TIPS = [
@@ -61,6 +65,7 @@ const FEATURED_DOCTORS = [
     name: 'Dr. John Smith',
     specialty: 'Cardiology',
     availability: 'Next slot Today',
+    location: 'Heart & Vascular Pavilion',
     avatar: doctorCardiologistImg,
   },
   {
@@ -68,6 +73,7 @@ const FEATURED_DOCTORS = [
     name: 'Dr. Sarah Jenkins',
     specialty: 'Pediatrics',
     availability: 'Tomorrow 10:00 AM',
+    location: 'Children’s Care Wing',
     avatar: doctorPediatricianImg,
   },
   {
@@ -75,47 +81,55 @@ const FEATURED_DOCTORS = [
     name: 'Dr. Sunita Rao',
     specialty: 'Family Medicine',
     availability: 'Thu 02:30 PM',
+    location: 'Primary Care Clinic',
     avatar: doctorGeneralImg,
   },
 ];
 
-const QUICK_ACTIONS: Array<{
-  title: string;
-  subtitle: string;
-  screen: ScreenName;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  {
-    title: 'Appointments',
-    subtitle: 'Schedule & manage visits',
-    screen: 'AppointmentsScreen',
-    icon: Calendar,
-  },
-  {
-    title: 'Dr. GPT Consult',
-    subtitle: 'Ask a health question',
-    screen: 'ChatScreen',
-    icon: MessageSquare,
-  },
-  {
-    title: 'Prescriptions',
-    subtitle: 'Active medications & refills',
-    screen: 'PrescriptionsScreen',
-    icon: Pill,
-  },
-  {
-    title: 'Lab Results',
-    subtitle: 'Diagnostic reports & panels',
-    screen: 'LabResultsScreen',
-    icon: Activity,
-  },
-];
-
-const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
+const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onBookWithPrefill }) => {
   const { user } = useFirebase();
+  const { appointments, savedHospitals, prescriptions } = useCareData();
   const [searchQuery, setSearchQuery] = useState('');
 
   const firstName = user?.displayName?.split(' ')[0] || 'Patient';
+
+  const quickActions: Array<{
+    title: string;
+    subtitle: string;
+    screen: ScreenName;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    {
+      title: 'Nearby Hospitals',
+      subtitle:
+        savedHospitals.length > 0
+          ? `${savedHospitals.length} saved · Live Google Map`
+          : 'Locate clinics & ERs near you',
+      screen: 'NearbyHospitalsScreen',
+      icon: MapPin,
+    },
+    {
+      title: 'Dr. GPT Consult',
+      subtitle: 'AI clinical & symptom guidance',
+      screen: 'ChatScreen',
+      icon: MessageSquare,
+    },
+    {
+      title: 'Appointments',
+      subtitle:
+        appointments.length > 0
+          ? `${appointments.length} scheduled visits`
+          : 'Schedule & manage visits',
+      screen: 'AppointmentsScreen',
+      icon: Calendar,
+    },
+    {
+      title: 'Prescriptions',
+      subtitle: `${prescriptions.length} active medications`,
+      screen: 'PrescriptionsScreen',
+      icon: Pill,
+    },
+  ];
 
   const filteredTips = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -128,21 +142,24 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
     );
   }, [searchQuery]);
 
+  const nextAppointment = useMemo(() => {
+    if (appointments.length === 0) return null;
+    return [...appointments].sort((a, b) => a.date.localeCompare(b.date))[0];
+  }, [appointments]);
+
   return (
     <div className="space-y-6">
-      {/* Hero Care Banner (2-column stretched split on desktop) */}
+      {/* Hero Care Banner */}
       <section className="grid grid-cols-1 lg:grid-cols-12 items-stretch gap-5">
         <div className="lg:col-span-7 flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-xs">
           <div>
-            <p className="text-xs font-medium text-[#2260FF] mb-2">
-              Personal Care Workspace
-            </p>
+            <p className="text-xs font-medium text-[#2260FF] mb-2">Personal Care Workspace</p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
               Hello, {firstName}. Let’s prioritize your health today.
             </h2>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-slate-600">
-              Review upcoming clinical visits, ask Dr. GPT about symptoms, or check your latest
-              prescriptions and lab panels from one place.
+              Find verified hospitals nearby, consult Dr. GPT with your synced health records, or
+              book appointments directly at real medical centers.
             </p>
           </div>
 
@@ -161,10 +178,19 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
 
             <button
               type="button"
+              onClick={() => onNavigate('NearbyHospitalsScreen')}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:border-[#2260FF] hover:text-[#2260FF] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <MapPin className="h-4 w-4 text-[#2260FF]" />
+              <span>Find Hospital</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onNavigate('ChatScreen')}
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2260FF] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1a4fd6] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>Start Consultation</span>
+              <span>Consult Dr. GPT</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
@@ -181,17 +207,27 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
             aria-hidden="true"
           />
           <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 text-white">
-            <p className="text-xs font-medium text-blue-200">Preventive Care · Intake & History</p>
+            <p className="text-xs font-medium text-blue-200">
+              {nextAppointment
+                ? `Next Visit · ${nextAppointment.date} at ${nextAppointment.time}`
+                : 'Preventive Care · Intake & History'}
+            </p>
             <p className="mt-1 font-display text-lg font-semibold leading-snug">
-              Keep your health profile up to date for personalized guidance.
+              {nextAppointment
+                ? `${nextAppointment.title}${
+                    nextAppointment.hospitalName ? ` — ${nextAppointment.hospitalName}` : ''
+                  }`
+                : 'Keep your health profile up to date for personalized guidance.'}
             </p>
             <div className="mt-3 flex items-center gap-4">
               <button
                 type="button"
-                onClick={() => onNavigate('UserDataScreen')}
+                onClick={() =>
+                  onNavigate(nextAppointment ? 'AppointmentsScreen' : 'UserDataScreen')
+                }
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-100 whitespace-nowrap cursor-pointer"
               >
-                <span>Update Health Intake</span>
+                <span>{nextAppointment ? 'Manage Visit' : 'Update Health Intake'}</span>
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
               <button
@@ -207,8 +243,11 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
       </section>
 
       {/* Full-Width 4-Column Quick Access Strip */}
-      <section aria-label="Quick care actions" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {QUICK_ACTIONS.map((action) => {
+      <section
+        aria-label="Quick care actions"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
+      >
+        {quickActions.map((action) => {
           const Icon = action.icon;
           return (
             <button
@@ -324,8 +363,62 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* Right Column: Featured Care Team & Records */}
+        {/* Right Column: Saved Hospitals, Care Team & Shortcuts */}
         <div className="lg:col-span-5 space-y-5">
+          {savedHospitals.length > 0 && (
+            <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+              <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-slate-900">
+                    Saved Hospitals
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Synced from Google Maps</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('NearbyHospitalsScreen')}
+                  className="min-h-[40px] px-2 text-xs font-semibold text-[#2260FF] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Open map
+                </button>
+              </div>
+              <div className="divide-y divide-slate-200/80">
+                {savedHospitals.slice(0, 3).map((h) => (
+                  <div
+                    key={h.id}
+                    className="flex items-center justify-between gap-3 px-5 py-3.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#2260FF]">
+                        <Hospital className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900">{h.name}</p>
+                        <p className="truncate text-xs text-slate-500">{h.address}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onBookWithPrefill
+                          ? onBookWithPrefill({
+                              title: `Visit at ${h.name}`,
+                              hospitalName: h.name,
+                              hospitalAddress: h.address,
+                              hospitalPlaceId: h.placeId,
+                            })
+                          : onNavigate('AppointmentsScreen')
+                      }
+                      className="min-h-[38px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#2260FF] hover:text-[#2260FF] whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Book
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4">
               <div>
@@ -364,7 +457,17 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => onNavigate('AppointmentsScreen')}
+                    onClick={() =>
+                      onBookWithPrefill
+                        ? onBookWithPrefill({
+                            title: `${doc.specialty} Consultation`,
+                            doctorName: doc.name,
+                            hospitalName: savedHospitals[0]?.name || doc.location,
+                            hospitalAddress: savedHospitals[0]?.address || '',
+                            hospitalPlaceId: savedHospitals[0]?.placeId || '',
+                          })
+                        : onNavigate('AppointmentsScreen')
+                    }
                     className="min-h-[40px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#2260FF] hover:text-[#2260FF] whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Book
@@ -379,6 +482,17 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
               Records &amp; Coverage Shortcuts
             </h3>
             <div className="mt-3 divide-y divide-slate-100">
+              <button
+                type="button"
+                onClick={() => onNavigate('LabResultsScreen')}
+                className="flex w-full min-h-[48px] items-center justify-between py-2.5 text-left text-sm text-slate-700 hover:text-[#2260FF] cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Activity className="h-4 w-4 text-slate-400" />
+                  <span className="font-medium">Lab Results &amp; Panels</span>
+                </span>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </button>
               <button
                 type="button"
                 onClick={() => onNavigate('HealthHistoryScreen')}

@@ -1,7 +1,8 @@
-import React, { useCallback, useState } from 'react';
-import { ScreenName } from './types';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppointmentPrefill, ScreenName } from './types';
 import ErrorBoundary from './components/ErrorBoundary';
 import { FirebaseProvider } from './context/FirebaseContext';
+import { CareDataProvider } from './context/CareDataContext';
 import AppShell from './components/AppShell';
 import WelcomeScreen from './screens/WelcomeScreen';
 import AuthScreen from './screens/AuthScreen';
@@ -11,6 +12,7 @@ import CreateAccount from './screens/CreateAccount';
 import NotificationScreen from './screens/NotificationScreen';
 import UserDataScreen from './screens/UserDataScreen';
 import HomeScreen from './screens/HomeScreen';
+import NearbyHospitalsScreen from './screens/NearbyHospitalsScreen';
 import FindDoctorScreen from './screens/FindDoctorScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import PrescriptionsScreen from './screens/PrescriptionsScreen';
@@ -25,6 +27,7 @@ import AppointmentsScreen from './screens/AppointmentsScreen';
 
 const SCREEN_TITLES: Partial<Record<ScreenName, string>> = {
   HomeScreen: 'Overview',
+  NearbyHospitalsScreen: 'Nearby Hospitals',
   LoginScreen: 'Login',
   ForgotPassword: 'Reset Password',
   CreateAccount: 'Create Account',
@@ -53,6 +56,14 @@ const STANDALONE_SCREENS: Set<ScreenName> = new Set([
 
 const App: React.FC = () => {
   const [history, setHistory] = useState<ScreenName[]>(['WelcomeScreen']);
+  const [bookingPrefill, setBookingPrefill] = useState<AppointmentPrefill | null>(null);
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
   const currentScreen = history[history.length - 1];
 
@@ -66,6 +77,11 @@ const App: React.FC = () => {
 
   const goBack = useCallback(() => {
     setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : ['HomeScreen']));
+  }, []);
+
+  const handleBookWithPrefill = useCallback((prefill: AppointmentPrefill) => {
+    setBookingPrefill(prefill);
+    setHistory((prev) => [...prev, 'AppointmentsScreen']);
   }, []);
 
   const title = SCREEN_TITLES[currentScreen] || 'Overview';
@@ -90,23 +106,48 @@ const App: React.FC = () => {
   const renderPortalScreen = () => {
     switch (currentScreen) {
       case 'HomeScreen':
-        return <HomeScreen onNavigate={navigate} />;
+        return <HomeScreen onNavigate={navigate} onBookWithPrefill={handleBookWithPrefill} />;
+      case 'NearbyHospitalsScreen':
+        return (
+          <NearbyHospitalsScreen
+            onNavigate={navigate}
+            onBookAtHospital={(place) =>
+              handleBookWithPrefill({
+                title: `Visit at ${place.name}`,
+                hospitalName: place.name,
+                hospitalAddress: place.address,
+                hospitalPlaceId: place.placeId,
+              })
+            }
+          />
+        );
       case 'AppointmentsScreen':
-        return <AppointmentsScreen />;
+        return (
+          <AppointmentsScreen
+            prefill={bookingPrefill}
+            onClearPrefill={() => setBookingPrefill(null)}
+            onNavigate={navigate}
+          />
+        );
       case 'ChatScreen':
-        return <ChatScreen />;
+        return <ChatScreen onNavigate={navigate} />;
       case 'FindDoctorScreen':
-        return <FindDoctorScreen onNavigate={navigate} />;
+        return (
+          <FindDoctorScreen
+            onNavigate={navigate}
+            onBookWithPrefill={handleBookWithPrefill}
+          />
+        );
       case 'ProfileScreen':
         return <ProfileScreen onNavigate={navigate} />;
       case 'PrescriptionsScreen':
-        return <PrescriptionsScreen />;
+        return <PrescriptionsScreen onNavigate={navigate} />;
       case 'LabResultsScreen':
         return <LabResultsScreen />;
       case 'InsuranceScreen':
         return <InsuranceScreen />;
       case 'EmergencyScreen':
-        return <EmergencyScreen onGoBack={goBack} />;
+        return <EmergencyScreen onGoBack={goBack} onNavigate={navigate} />;
       case 'HealthTipsScreen':
         return <HealthTipsScreen />;
       case 'HealthHistoryScreen':
@@ -118,26 +159,45 @@ const App: React.FC = () => {
       case 'UserDataScreen':
         return <UserDataScreen onNavigate={navigate} />;
       default:
-        return <HomeScreen onNavigate={navigate} />;
+        return <HomeScreen onNavigate={navigate} onBookWithPrefill={handleBookWithPrefill} />;
     }
   };
 
   return (
     <ErrorBoundary>
       <FirebaseProvider>
-        {STANDALONE_SCREENS.has(currentScreen) ? (
-          renderStandalone()
-        ) : (
-          <AppShell
-            currentScreen={currentScreen}
-            title={title}
-            canGoBack={history.length > 1}
-            onNavigate={navigate}
-            onBack={goBack}
-          >
-            {renderPortalScreen()}
-          </AppShell>
-        )}
+        <CareDataProvider>
+          {mapsQuotaExceeded && (
+            <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
+              <span>
+                Google Maps Platform quota reached. If you are the app owner, visit{' '}
+                <a
+                  href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-semibold text-amber-950 hover:text-amber-800"
+                >
+                  maps developer site
+                </a>{' '}
+                for instructions to update your account.
+              </span>
+            </div>
+          )}
+
+          {STANDALONE_SCREENS.has(currentScreen) ? (
+            renderStandalone()
+          ) : (
+            <AppShell
+              currentScreen={currentScreen}
+              title={title}
+              canGoBack={history.length > 1}
+              onNavigate={navigate}
+              onBack={goBack}
+            >
+              {renderPortalScreen()}
+            </AppShell>
+          )}
+        </CareDataProvider>
       </FirebaseProvider>
     </ErrorBoundary>
   );

@@ -7,6 +7,7 @@ import {
   FileText,
   HeartPulse,
   Home,
+  MapPin,
   Menu,
   MessageSquare,
   Phone,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ScreenName } from '../types';
 import { useFirebase } from '../context/FirebaseContext';
+import { useCareData } from '../context/CareDataContext';
 
 interface AppShellProps {
   currentScreen: ScreenName;
@@ -38,8 +40,9 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: 'Overview', screen: 'HomeScreen', icon: Home, group: 'care' },
-  { label: 'Appointments', screen: 'AppointmentsScreen', icon: Calendar, group: 'care' },
+  { label: 'Nearby Hospitals', screen: 'NearbyHospitalsScreen', icon: MapPin, group: 'care' },
   { label: 'Dr. GPT Consult', screen: 'ChatScreen', icon: MessageSquare, group: 'care' },
+  { label: 'Appointments', screen: 'AppointmentsScreen', icon: Calendar, group: 'care' },
   { label: 'Find a Doctor', screen: 'FindDoctorScreen', icon: Stethoscope, group: 'care' },
   { label: 'Prescriptions', screen: 'PrescriptionsScreen', icon: Pill, group: 'records' },
   { label: 'Lab Results', screen: 'LabResultsScreen', icon: Activity, group: 'records' },
@@ -57,9 +60,9 @@ const MOBILE_TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { label: 'Home', screen: 'HomeScreen', icon: Home },
-  { label: 'Visits', screen: 'AppointmentsScreen', icon: Calendar },
+  { label: 'Hospitals', screen: 'NearbyHospitalsScreen', icon: MapPin },
   { label: 'Consult', screen: 'ChatScreen', icon: MessageSquare },
-  { label: 'Rx', screen: 'PrescriptionsScreen', icon: Pill },
+  { label: 'Visits', screen: 'AppointmentsScreen', icon: Calendar },
 ];
 
 const AppShell: React.FC<AppShellProps> = ({
@@ -71,6 +74,7 @@ const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const { user } = useFirebase();
+  const { unreadNotificationsCount } = useCareData();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const displayName = user?.displayName || 'Guest Patient';
@@ -126,7 +130,7 @@ const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           <div>
-            <p className="px-3 mb-2 text-xs font-medium text-slate-400">Records & Coverage</p>
+            <p className="px-3 mb-2 text-xs font-medium text-slate-400">Records &amp; Coverage</p>
             <div className="space-y-0.5">
               {NAV_ITEMS.filter((i) => i.group === 'records').map((item) => {
                 const Icon = item.icon;
@@ -161,14 +165,21 @@ const AppShell: React.FC<AppShellProps> = ({
                     key={item.screen}
                     type="button"
                     onClick={() => handleNav(item.screen)}
-                    className={`flex w-full min-h-[42px] items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                    className={`flex w-full min-h-[42px] items-center justify-between gap-2 rounded-xl px-3 text-sm font-medium transition-colors duration-150 whitespace-nowrap cursor-pointer ${
                       active
                         ? 'bg-[#EFF4FF] text-[#2260FF] font-semibold'
                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
-                    <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#2260FF]' : 'text-slate-400'}`} />
-                    <span className="truncate">{item.label}</span>
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#2260FF]' : 'text-slate-400'}`} />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.screen === 'NotificationsScreen' && unreadNotificationsCount > 0 && (
+                      <span className="font-mono text-xs font-semibold text-[#2260FF] tabular-nums">
+                        {unreadNotificationsCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -219,7 +230,7 @@ const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Column */}
       <div className="flex min-h-screen flex-1 flex-col min-w-0">
-        {/* Top Bar (Compact 56px mobile, clean contextual 64px desktop) */}
+        {/* Top Bar */}
         <header className="sticky top-0 z-30 flex h-14 lg:h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/90 px-4 lg:px-8 backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-2.5">
             {canGoBack && currentScreen !== 'HomeScreen' ? (
@@ -257,13 +268,25 @@ const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => handleNav('NotificationsScreen')}
               aria-label="Notifications"
-              className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl transition-colors cursor-pointer ${
+              className={`relative flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl transition-colors cursor-pointer ${
                 currentScreen === 'NotificationsScreen'
                   ? 'bg-[#EFF4FF] text-[#2260FF]'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
               <Bell className="h-5 w-5" />
+              {unreadNotificationsCount > 0 && (
+                <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#2260FF]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleNav('NearbyHospitalsScreen')}
+              className="hidden md:inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 transition-colors hover:border-[#2260FF] hover:text-[#2260FF] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <MapPin className="h-4 w-4 text-[#2260FF]" />
+              <span>Hospitals</span>
             </button>
 
             <button
@@ -303,7 +326,7 @@ const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Tab Bar (64px height, within 15% combined sticky cap) */}
+      {/* Mobile Fixed Bottom Tab Bar */}
       <nav
         aria-label="Mobile navigation"
         className="fixed bottom-0 left-0 right-0 z-30 grid h-16 grid-cols-5 items-center border-t border-slate-200/90 bg-white/95 backdrop-blur-md lg:hidden"
@@ -350,7 +373,7 @@ const AppShell: React.FC<AppShellProps> = ({
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300" />
             <div className="mb-4 flex items-center justify-between">
               <h2 className="font-display text-base font-semibold text-slate-900">
-                Care Services & Account
+                Care Services &amp; Account
               </h2>
               <button
                 type="button"

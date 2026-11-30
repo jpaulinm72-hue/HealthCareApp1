@@ -4,8 +4,9 @@
 1. A `UserProfile` document at `/users/{userId}` can only be read, created, updated, or deleted by the authenticated, email-verified user whose `request.auth.uid == userId` and `ownerId == request.auth.uid`. Listing `/users` is strictly denied to prevent PII leakage.
 2. An `Appointment` document at `/users/{userId}/appointments/{appointmentId}` cannot exist without a valid parent `UserProfile` at `/users/{userId}` owned by `request.auth.uid`.
 3. A `HealthIntake` document at `/users/{userId}/intake/{intakeId}` cannot exist without a valid parent `UserProfile` at `/users/{userId}` owned by `request.auth.uid`.
-4. All `createdAt` and `updatedAt` timestamps must strictly equal `request.time` on creation, and `createdAt` and `ownerId` are immutable on updates.
-5. Every string field is bounded by strict `.size()` limits, and document IDs match `^[a-zA-Z0-9_\-]+$`.
+4. `SavedHospital`, `Prescription`, `LabResult`, `InsurancePolicy`, and `UserNotification` subcollection documents under `/users/{userId}` cannot exist without a valid parent `UserProfile` owned by `request.auth.uid`, enforce bounded string lengths, and restrict mutations to `request.auth.uid == userId` with `email_verified == true`.
+5. All `createdAt` and `updatedAt` timestamps must strictly equal `request.time` on creation, and `createdAt` and `ownerId` are immutable on updates.
+6. Every string field is bounded by strict `.size()` limits, and document IDs match `^[a-zA-Z0-9_\-]+$`.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads
 1. **Unauthenticated Profile Read**: Unauthenticated `GET /users/user1` -> `PERMISSION_DENIED`.

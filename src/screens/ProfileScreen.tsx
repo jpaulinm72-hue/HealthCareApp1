@@ -116,6 +116,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
       } else {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(profileInfo));
+          window.dispatchEvent(new CustomEvent('drgpt-local-sync'));
           setStatusMessage('Profile changes saved.');
         } catch {
           // ignore

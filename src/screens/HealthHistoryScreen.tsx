@@ -1,68 +1,14 @@
-import React, { useEffect, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { FileText, ArrowRight } from 'lucide-react';
-import { ScreenName, UserHealthFormData } from '../types';
-import { useFirebase } from '../context/FirebaseContext';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import React from 'react';
+import { ArrowRight, FileText, Hospital } from 'lucide-react';
+import { ScreenName } from '../types';
+import { useCareData } from '../context/CareDataContext';
 
 interface HealthHistoryScreenProps {
   onNavigate?: (screen: ScreenName) => void;
 }
 
-interface IntakeSummary {
-  allergies?: string;
-  medications?: string;
-  dietType?: string;
-  exerciseFrequency?: string;
-  goalWeight?: string;
-  preferredWorkoutType?: string;
-}
-
 const HealthHistoryScreen: React.FC<HealthHistoryScreenProps> = ({ onNavigate }) => {
-  const { user, authReady } = useFirebase();
-  const useFirestore = Boolean(authReady && user && user.emailVerified);
-  const [intake, setIntake] = useState<IntakeSummary | null>(() => {
-    try {
-      const saved = localStorage.getItem('drgpt_user_health_data');
-      if (!saved) return null;
-      const parsed: UserHealthFormData = JSON.parse(saved);
-      return {
-        allergies: parsed.medicalHistory?.allergies,
-        medications: parsed.medicalHistory?.medications,
-        dietType: parsed.lifestyle?.dietType,
-        exerciseFrequency: parsed.lifestyle?.exerciseFrequency,
-        goalWeight: parsed.fitnessGoals?.goalWeight,
-        preferredWorkoutType: parsed.fitnessGoals?.preferredWorkoutType,
-      };
-    } catch {
-      return null;
-    }
-  });
-
-  useEffect(() => {
-    if (!useFirestore || !user) return;
-    const intakePath = `users/${user.uid}/intake/summary`;
-    const unsubscribe = onSnapshot(
-      doc(db, 'users', user.uid, 'intake', 'summary'),
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          setIntake({
-            allergies: String(data.allergies || ''),
-            medications: String(data.medications || ''),
-            dietType: String(data.dietType || ''),
-            exerciseFrequency: String(data.exerciseFrequency || ''),
-            goalWeight: String(data.goalWeight || ''),
-            preferredWorkoutType: String(data.preferredWorkoutType || ''),
-          });
-        }
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.GET, intakePath);
-      }
-    );
-    return () => unsubscribe();
-  }, [useFirestore, user]);
+  const { intakeSummary, prescriptions, labResults, savedHospitals } = useCareData();
 
   return (
     <div className="space-y-6">
@@ -72,7 +18,7 @@ const HealthHistoryScreen: React.FC<HealthHistoryScreenProps> = ({ onNavigate })
             Health History
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Summary of medical conditions, allergies, medications, and surgical notes
+            Synced summary of conditions, allergies, medications, diagnostics, and care centers
           </p>
         </div>
 
@@ -97,40 +43,56 @@ const HealthHistoryScreen: React.FC<HealthHistoryScreenProps> = ({ onNavigate })
             </h3>
           </div>
           <p className="text-sm leading-relaxed text-slate-600">
-            {intake?.allergies
-              ? `Recorded allergies: ${intake.allergies}.`
-              : 'List of diagnosed medical conditions, e.g., Diabetes, Hypertension, or seasonal allergies.'}
+            {intakeSummary?.allergies
+              ? `Recorded allergies: ${intakeSummary.allergies}.`
+              : 'No allergies recorded yet. Update your intake form to share allergy sensitivities with Dr. GPT Consult.'}
           </p>
         </div>
 
         <div className="p-5 sm:p-6">
           <h3 className="font-display text-base font-semibold text-slate-900 mb-1.5">
-            Current Medications
+            Current Medications &amp; Active Prescriptions
           </h3>
           <p className="text-sm leading-relaxed text-slate-600">
-            {intake?.medications
-              ? intake.medications
-              : 'No active intake medications recorded yet. Update your intake form to keep this current.'}
+            {intakeSummary?.medications
+              ? `Intake notes: ${intakeSummary.medications}. `
+              : ''}
+            {prescriptions.length > 0
+              ? `Active portal Rx: ${prescriptions.map((p) => `${p.name} (${p.dosage})`).join(', ')}.`
+              : 'No active prescriptions recorded.'}
           </p>
         </div>
 
         <div className="p-5 sm:p-6">
           <h3 className="font-display text-base font-semibold text-slate-900 mb-1.5">
-            Previous Surgeries
+            Recent Diagnostic Screening
           </h3>
           <p className="text-sm leading-relaxed text-slate-600">
-            Details about any previous surgeries, hospitalizations, or procedures you may have had.
+            {labResults.length > 0
+              ? labResults
+                  .slice(0, 3)
+                  .map((l) => `${l.test} (${l.result} · ${l.date})`)
+                  .join(' | ')
+              : 'No lab reports added yet.'}
           </p>
         </div>
 
         <div className="p-5 sm:p-6">
-          <h3 className="font-display text-base font-semibold text-slate-900 mb-1.5">
-            Family History &amp; Lifestyle
-          </h3>
+          <div className="flex items-center gap-2 mb-1.5">
+            <Hospital className="h-4 w-4 text-[#2260FF]" />
+            <h3 className="font-display text-base font-semibold text-slate-900">
+              Preferred Hospitals &amp; Lifestyle
+            </h3>
+          </div>
           <p className="text-sm leading-relaxed text-slate-600">
-            {intake?.dietType || intake?.exerciseFrequency
-              ? `Diet: ${intake.dietType || 'Not specified'} · Exercise: ${intake.exerciseFrequency || 'Not specified'}.`
-              : 'Relevant family medical history and preventive lifestyle notes.'}
+            {savedHospitals.length > 0
+              ? `Saved care centers: ${savedHospitals.map((h) => h.name).join(', ')}. `
+              : ''}
+            {intakeSummary?.dietType || intakeSummary?.exerciseFrequency
+              ? `Diet: ${intakeSummary.dietType || 'Not specified'} · Exercise: ${
+                  intakeSummary.exerciseFrequency || 'Not specified'
+                }.`
+              : 'Save nearby hospitals or complete your lifestyle intake to personalize clinical context.'}
           </p>
         </div>
       </div>

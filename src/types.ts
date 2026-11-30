@@ -7,6 +7,7 @@ export type ScreenName =
   | 'NotificationsScreen'
   | 'UserDataScreen'
   | 'HomeScreen'
+  | 'NearbyHospitalsScreen'
   | 'FindDoctorScreen'
   | 'ProfileScreen'
   | 'PrescriptionsScreen'
@@ -24,12 +25,109 @@ export interface Appointment {
   title: string;
   date: string;
   time: string;
+  hospitalName?: string;
+  hospitalAddress?: string;
+  hospitalPlaceId?: string;
+  doctorName?: string;
+  notes?: string;
 }
+
+export interface AppointmentPrefill {
+  title?: string;
+  hospitalName?: string;
+  hospitalAddress?: string;
+  hospitalPlaceId?: string;
+  doctorName?: string;
+  notes?: string;
+}
+
+export type ConsultSuggestedAction =
+  | 'none'
+  | 'find_hospital'
+  | 'book_appointment'
+  | 'prescriptions'
+  | 'lab_results'
+  | 'emergency';
 
 export interface ChatMessage {
   id: string;
   sender: 'bot' | 'user';
   text: string;
+  urgency?: 'routine' | 'soon' | 'urgent';
+  suggestedAction?: ConsultSuggestedAction;
+}
+
+export interface HospitalPlace {
+  placeId: string;
+  name: string;
+  address: string;
+  fullAddress?: string;
+  lat: number;
+  lng: number;
+  distanceKm?: number;
+  phone: string;
+  openNow: boolean | null;
+  rating: number | null;
+  userRatingCount: number | null;
+  businessStatus: string;
+  websiteUri: string;
+  googleMapsUri: string;
+  directionsUri: string;
+  facilityType: string;
+}
+
+export interface SavedHospital {
+  id: string;
+  placeId: string;
+  name: string;
+  address: string;
+  phone: string;
+  facilityType: string;
+  googleMapsUri: string;
+  websiteUri: string;
+  rating?: number | null;
+}
+
+export interface PrescriptionItem {
+  id: string;
+  name: string;
+  dosage: string;
+  schedule: string;
+  prescriber: string;
+  pharmacyName: string;
+  date: string;
+  refillsLeft: number;
+  refillRequested: boolean;
+}
+
+export interface LabResultItem {
+  id: string;
+  test: string;
+  result: string;
+  date: string;
+  clinician: string;
+  facilityName: string;
+  reference: string;
+  notes: string;
+}
+
+export interface InsurancePolicyData {
+  provider: string;
+  planName: string;
+  policyNumber: string;
+  groupNumber: string;
+  validUntil: string;
+  memberName: string;
+  preferredHospital: string;
+}
+
+export interface UserNotificationItem {
+  id: string;
+  title: string;
+  category: string;
+  time: string;
+  description: string;
+  read: boolean;
 }
 
 export interface ProfileInfo {

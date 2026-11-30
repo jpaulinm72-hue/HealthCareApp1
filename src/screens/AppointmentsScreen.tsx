@@ -1,78 +1,60 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, Clock, Plus, Search, Trash2, X } from 'lucide-react';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  where,
-} from 'firebase/firestore';
-import { Appointment } from '../types';
+import { Calendar, Clock, MapPin, Plus, Search, Trash2, X } from 'lucide-react';
+import { AppointmentPrefill, ScreenName } from '../types';
 import { useFirebase } from '../context/FirebaseContext';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { useCareData } from '../context/CareDataContext';
 import { loginWithGoogle } from '../services/authService';
 
-const STORAGE_KEY = 'drgpt_appointments';
+interface AppointmentsScreenProps {
+  prefill?: AppointmentPrefill | null;
+  onClearPrefill?: () => void;
+  onNavigate?: (screen: ScreenName) => void;
+}
 
-const AppointmentsScreen: React.FC = () => {
-  const { user, authReady, ensureUserProfile } = useFirebase();
-  const useFirestore = Boolean(authReady && user && user.emailVerified);
+const AppointmentsScreen: React.FC<AppointmentsScreenProps> = ({
+  prefill,
+  onClearPrefill,
+  onNavigate,
+}) => {
+  const { authReady } = useFirebase();
+  const {
+    useFirestore,
+    appointments,
+    savedHospitals,
+    saveAppointment,
+    removeAppointment,
+  } = useCareData();
 
-  const [appointments, setAppointments] = useState<Appointment[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
   const [visible, setVisible] = useState(false);
-  const [newAppointment, setNewAppointment] = useState({ title: '', date: '', time: '' });
+  const [form, setForm] = useState({
+    title: '',
+    date: '',
+    time: '',
+    hospitalName: '',
+    hospitalAddress: '',
+    hospitalPlaceId: '',
+    doctorName: '',
+    notes: '',
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!useFirestore || !user) return;
-    const appointmentsPath = `users/${user.uid}/appointments`;
-    const q = query(
-      collection(db, 'users', user.uid, 'appointments'),
-      where('ownerId', '==', user.uid)
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const docs: Appointment[] = snapshot.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            title: String(data.title || ''),
-            date: String(data.date || ''),
-            time: String(data.time || ''),
-          };
-        });
-        setAppointments(docs);
-      },
-      (err) => {
-        handleFirestoreError(err, OperationType.LIST, appointmentsPath);
-      }
-    );
-
-    return () => unsubscribe();
-  }, [useFirestore, user]);
-
-  useEffect(() => {
-    if (useFirestore) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments));
-    } catch {
-      // ignore
-    }
-  }, [appointments, useFirestore]);
+    if (!prefill) return;
+    setForm({
+      title: prefill.title || (prefill.hospitalName ? `Visit at ${prefill.hospitalName}` : ''),
+      date: '',
+      time: '',
+      hospitalName: prefill.hospitalName || '',
+      hospitalAddress: prefill.hospitalAddress || '',
+      hospitalPlaceId: prefill.hospitalPlaceId || '',
+      doctorName: prefill.doctorName || '',
+      notes: prefill.notes || '',
+    });
+    setVisible(true);
+    onClearPrefill?.();
+  }, [prefill, onClearPrefill]);
 
   const filteredAppointments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -81,68 +63,78 @@ const AppointmentsScreen: React.FC = () => {
           (a) =>
             a.title.toLowerCase().includes(q) ||
             a.date.toLowerCase().includes(q) ||
-            a.time.toLowerCase().includes(q)
+            a.time.toLowerCase().includes(q) ||
+            (a.hospitalName || '').toLowerCase().includes(q) ||
+            (a.doctorName || '').toLowerCase().includes(q)
         )
       : appointments;
     return [...list].sort((a, b) => a.date.localeCompare(b.date));
   }, [appointments, searchQuery]);
 
   const hideDialog = () => {
-    setNewAppointment({ title: '', date: '', time: '' });
+    setForm({
+      title: '',
+      date: '',
+      time: '',
+      hospitalName: '',
+      hospitalAddress: '',
+      hospitalPlaceId: '',
+      doctorName: '',
+      notes: '',
+    });
     setError('');
     setVisible(false);
   };
 
+  const handleSelectSavedHospital = (placeId: string) => {
+    if (!placeId) {
+      setForm((prev) => ({
+        ...prev,
+        hospitalPlaceId: '',
+        hospitalName: '',
+        hospitalAddress: '',
+      }));
+      return;
+    }
+    const found = savedHospitals.find((h) => h.placeId === placeId);
+    if (found) {
+      setForm((prev) => ({
+        ...prev,
+        hospitalPlaceId: found.placeId,
+        hospitalName: found.name,
+        hospitalAddress: found.address,
+      }));
+    }
+  };
+
   const addAppointment = async () => {
-    const title = newAppointment.title.trim().slice(0, 160);
-    const date = newAppointment.date.trim().slice(0, 32);
-    const time = newAppointment.time.trim().slice(0, 32);
+    const title = form.title.trim().slice(0, 160);
+    const date = form.date.trim().slice(0, 32);
+    const time = form.time.trim().slice(0, 32);
 
     if (!title || !date || !time) {
       setError('Please fill in appointment title, date, and time.');
       return;
     }
 
-    const id = `apt_${Date.now()}`;
-
-    if (useFirestore && user) {
-      setSaving(true);
-      const docPath = `users/${user.uid}/appointments/${id}`;
-      try {
-        await ensureUserProfile(user);
-        await setDoc(doc(db, 'users', user.uid, 'appointments', id), {
-          ownerId: user.uid,
-          title,
-          date,
-          time,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        hideDialog();
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, docPath);
-      } finally {
-        setSaving(false);
-      }
-      return;
+    setSaving(true);
+    try {
+      await saveAppointment({
+        title,
+        date,
+        time,
+        hospitalName: form.hospitalName.trim() || undefined,
+        hospitalAddress: form.hospitalAddress.trim() || undefined,
+        hospitalPlaceId: form.hospitalPlaceId.trim() || undefined,
+        doctorName: form.doctorName.trim() || undefined,
+        notes: form.notes.trim() || undefined,
+      });
+      hideDialog();
+    } catch {
+      setError('Could not save appointment. Please verify your connection and try again.');
+    } finally {
+      setSaving(false);
     }
-
-    setAppointments((prev) => [...prev, { id, title, date, time }]);
-    hideDialog();
-  };
-
-  const deleteAppointment = async (id: string) => {
-    if (useFirestore && user) {
-      const docPath = `users/${user.uid}/appointments/${id}`;
-      try {
-        await deleteDoc(doc(db, 'users', user.uid, 'appointments', id));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, docPath);
-      }
-      return;
-    }
-
-    setAppointments((prev) => prev.filter((a) => a.id !== id));
   };
 
   return (
@@ -161,14 +153,26 @@ const AppointmentsScreen: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setVisible(true)}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2260FF] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1a4fd6] whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Schedule Appointment</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('NearbyHospitalsScreen')}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[#2260FF] hover:text-[#2260FF] transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <MapPin className="h-4 w-4" />
+              <span>Pick Real Hospital</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setVisible(true)}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2260FF] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1a4fd6] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Schedule Appointment</span>
+          </button>
+        </div>
       </div>
 
       {authReady && !useFirestore && (
@@ -193,7 +197,7 @@ const AppointmentsScreen: React.FC = () => {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter by doctor, visit, or date..."
+              placeholder="Filter by hospital, doctor, visit, or date..."
               aria-label="Filter appointments"
               className="min-h-[40px] w-full rounded-xl border border-slate-200 bg-[#F6F8FB] pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-[#2260FF] focus:bg-white"
             />
@@ -210,7 +214,7 @@ const AppointmentsScreen: React.FC = () => {
             </h3>
             <p className="mt-1 max-w-xs text-sm text-slate-500">
               {appointments.length === 0
-                ? 'Schedule your next consultation, checkup, or follow-up visit.'
+                ? 'Schedule a clinical visit manually or book directly from Nearby Hospitals.'
                 : 'Try adjusting your search query or schedule a new appointment.'}
             </p>
             {appointments.length === 0 && (
@@ -229,14 +233,14 @@ const AppointmentsScreen: React.FC = () => {
             {filteredAppointments.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between gap-4 px-4 py-4 sm:px-6 transition-colors hover:bg-slate-50/70"
+                className="flex items-start sm:items-center justify-between gap-4 px-4 py-4 sm:px-6 transition-colors hover:bg-slate-50/70"
               >
-                <div className="flex min-w-0 items-center gap-3.5">
+                <div className="flex min-w-0 items-start gap-3.5">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#2260FF]">
                     <Calendar className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate font-display text-sm sm:text-base font-semibold text-slate-900">
+                    <p className="font-display text-sm sm:text-base font-semibold text-slate-900">
                       {item.title}
                     </p>
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
@@ -246,13 +250,30 @@ const AppointmentsScreen: React.FC = () => {
                         <Clock className="h-3.5 w-3.5 text-slate-400" />
                         {item.time}
                       </span>
+                      {item.doctorName && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{item.doctorName}</span>
+                        </>
+                      )}
                     </p>
+                    {(item.hospitalName || item.hospitalAddress) && (
+                      <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-600">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#2260FF]" />
+                        <span className="truncate">
+                          {[item.hospitalName, item.hospitalAddress].filter(Boolean).join(' · ')}
+                        </span>
+                      </p>
+                    )}
+                    {item.notes && (
+                      <p className="mt-1 text-xs text-slate-500 line-clamp-2">{item.notes}</p>
+                    )}
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => deleteAppointment(item.id)}
+                  onClick={() => removeAppointment(item.id)}
                   aria-label={`Delete ${item.title}`}
                   className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 cursor-pointer"
                 >
@@ -267,7 +288,7 @@ const AppointmentsScreen: React.FC = () => {
       {/* Add Appointment Modal */}
       {visible && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-lg font-semibold text-slate-900">
                 Schedule Appointment
@@ -291,14 +312,14 @@ const AppointmentsScreen: React.FC = () => {
             <div className="space-y-3.5">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Visit Title or Doctor
+                  Visit Title or Consultation Reason
                 </label>
                 <input
                   type="text"
                   maxLength={160}
-                  placeholder="e.g., Cardiology Follow-up with Dr. Smith"
-                  value={newAppointment.title}
-                  onChange={(e) => setNewAppointment({ ...newAppointment, title: e.target.value })}
+                  placeholder="e.g., Cardiology Follow-up"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
                   className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2260FF]"
                 />
               </div>
@@ -309,10 +330,8 @@ const AppointmentsScreen: React.FC = () => {
                   <input
                     type="date"
                     maxLength={32}
-                    value={newAppointment.date}
-                    onChange={(e) =>
-                      setNewAppointment({ ...newAppointment, date: e.target.value })
-                    }
+                    value={form.date}
+                    onChange={(e) => setForm({ ...form, date: e.target.value })}
                     className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-[#2260FF]"
                   />
                 </div>
@@ -321,13 +340,88 @@ const AppointmentsScreen: React.FC = () => {
                   <input
                     type="time"
                     maxLength={32}
-                    value={newAppointment.time}
-                    onChange={(e) =>
-                      setNewAppointment({ ...newAppointment, time: e.target.value })
-                    }
+                    value={form.time}
+                    onChange={(e) => setForm({ ...form, time: e.target.value })}
                     className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-[#2260FF]"
                   />
                 </div>
+              </div>
+
+              {savedHospitals.length > 0 && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Select Saved Real Hospital (Optional)
+                  </label>
+                  <select
+                    value={form.hospitalPlaceId}
+                    onChange={(e) => handleSelectSavedHospital(e.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2260FF]"
+                  >
+                    <option value="">Enter hospital / clinic manually</option>
+                    {savedHospitals.map((h) => (
+                      <option key={h.placeId} value={h.placeId}>
+                        {h.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Hospital / Clinic Name
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={160}
+                    placeholder="e.g., UCSF Medical Center"
+                    value={form.hospitalName}
+                    onChange={(e) => setForm({ ...form, hospitalName: e.target.value })}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2260FF]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Clinician (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    placeholder="e.g., Dr. John Smith"
+                    value={form.doctorName}
+                    onChange={(e) => setForm({ ...form, doctorName: e.target.value })}
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2260FF]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Facility Address (Optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={240}
+                  placeholder="Street address or clinic suite"
+                  value={form.hospitalAddress}
+                  onChange={(e) => setForm({ ...form, hospitalAddress: e.target.value })}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2260FF]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Visit Notes (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  placeholder="Bring recent lab panel or symptom notes..."
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-[#2260FF]"
+                />
               </div>
             </div>
 

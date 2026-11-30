@@ -68,7 +68,7 @@
     },
     "Appointment": {
       "title": "Appointment",
-      "description": "Scheduled healthcare appointment belonging to a user",
+      "description": "Scheduled healthcare appointment belonging to a user, optionally linked to a real hospital or clinician",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -91,6 +91,26 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 32
+        },
+        "hospitalName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "hospitalAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "hospitalPlaceId": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "doctorName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
         },
         "createdAt": {
           "type": "string",
@@ -187,6 +207,14 @@
           "minLength": 1,
           "maxLength": 2000
         },
+        "urgency": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "suggestedAction": {
+          "type": "string",
+          "maxLength": 48
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -197,6 +225,285 @@
         "sender",
         "text",
         "createdAt"
+      ]
+    },
+    "SavedHospital": {
+      "title": "SavedHospital",
+      "description": "Real hospital or medical facility bookmarked by the user from Google Maps",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "placeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "facilityType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "googleMapsUri": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "websiteUri": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "rating": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "placeId",
+        "name",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Prescription": {
+      "title": "Prescription",
+      "description": "User prescription and refill request state synced to Firestore",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "dosage": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "schedule": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "prescriber": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "pharmacyName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "refillsLeft": {
+          "type": "integer"
+        },
+        "refillRequested": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "refillRequested",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LabResult": {
+      "title": "LabResult",
+      "description": "Diagnostic lab result report synced to Firestore",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "test": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "result": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "clinician": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "facilityName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "test",
+        "result",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InsurancePolicy": {
+      "title": "InsurancePolicy",
+      "description": "User medical insurance policy card synced to Firestore",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "planName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "policyNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "groupNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "validUntil": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "memberName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "preferredHospital": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "provider",
+        "policyNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Care portal notification read state and alert item synced to Firestore",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "time": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "read",
+        "createdAt",
+        "updatedAt"
       ]
     }
   },
@@ -224,6 +531,36 @@
         "$ref": "#/entities/ChatMessage"
       },
       "description": "User Dr. GPT consultation chat messages"
+    },
+    "/users/{userId}/hospitals/{hospitalId}": {
+      "schema": {
+        "$ref": "#/entities/SavedHospital"
+      },
+      "description": "User bookmarked real hospitals and care centers"
+    },
+    "/users/{userId}/prescriptions/{prescriptionId}": {
+      "schema": {
+        "$ref": "#/entities/Prescription"
+      },
+      "description": "User prescriptions and refill tracking"
+    },
+    "/users/{userId}/labResults/{resultId}": {
+      "schema": {
+        "$ref": "#/entities/LabResult"
+      },
+      "description": "User diagnostic lab results"
+    },
+    "/users/{userId}/insurance/{policyId}": {
+      "schema": {
+        "$ref": "#/entities/InsurancePolicy"
+      },
+      "description": "User insurance coverage details"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/UserNotification"
+      },
+      "description": "User portal notifications and read states"
     }
   }
 }

@@ -1,5 +1,6 @@
 {
   "name": "Dr. GPT - Mobile Health Care App",
   "description": "A health advice application offering health consultations, personalized health tips, appointment scheduling, prescriptions, and lab results.",
-  "requestFramePermissions": []
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

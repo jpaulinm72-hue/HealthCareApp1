@@ -1,11 +1,13 @@
 import React from 'react';
-import { ArrowLeft, MessageSquare, Phone, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, MapPin, MessageSquare, Phone, ShieldAlert } from 'lucide-react';
+import { ScreenName } from '../types';
 
 interface EmergencyScreenProps {
   onGoBack: () => void;
+  onNavigate?: (screen: ScreenName) => void;
 }
 
-const EmergencyScreen: React.FC<EmergencyScreenProps> = ({ onGoBack }) => {
+const EmergencyScreen: React.FC<EmergencyScreenProps> = ({ onGoBack, onNavigate }) => {
   return (
     <div className="mx-auto max-w-xl py-4">
       <div className="rounded-2xl border border-red-200 bg-white p-6 sm:p-8">
@@ -54,6 +56,17 @@ const EmergencyScreen: React.FC<EmergencyScreenProps> = ({ onGoBack }) => {
             <MessageSquare className="h-5 w-5 text-[#2260FF]" />
             <span>Send Urgent SMS Message</span>
           </a>
+
+          {onNavigate && (
+            <button
+              type="button"
+              onClick={() => onNavigate('NearbyHospitalsScreen')}
+              className="flex w-full min-h-[52px] items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-[#F6F8FB] px-5 py-3.5 text-sm font-semibold text-slate-800 transition-colors hover:border-[#2260FF] hover:text-[#2260FF] cursor-pointer"
+            >
+              <MapPin className="h-5 w-5 text-[#2260FF]" />
+              <span>View Nearby Hospitals Directory</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

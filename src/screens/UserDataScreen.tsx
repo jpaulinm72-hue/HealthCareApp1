@@ -199,6 +199,7 @@ const UserDataScreen: React.FC<UserDataScreenProps> = ({ onNavigate }) => {
   const handleSubmit = async () => {
     try {
       localStorage.setItem('drgpt_user_health_data', JSON.stringify(formData));
+      window.dispatchEvent(new CustomEvent('drgpt-local-sync'));
     } catch {
       // ignore
     }

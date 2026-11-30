@@ -1,55 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { BellRing, CheckCheck } from 'lucide-react';
-
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: '1',
-    title: 'Appointment Reminder',
-    category: 'Visits',
-    time: 'Tomorrow · 10:00 AM',
-    description: 'You have an upcoming appointment with Dr. John Smith.',
-    read: false,
-  },
-  {
-    id: '2',
-    title: 'Lab Results Ready',
-    category: 'Diagnostics',
-    time: '2 hours ago',
-    description: 'Your recent lab results are available for viewing.',
-    read: false,
-  },
-  {
-    id: '3',
-    title: 'Daily Hydration Tip',
-    category: 'Wellness',
-    time: 'Yesterday',
-    description: 'Drink at least 8 glasses of water today for steady hydration.',
-    read: true,
-  },
-  {
-    id: '4',
-    title: 'Insurance Policy Verified',
-    category: 'Coverage',
-    time: '3 days ago',
-    description: 'Your HealthSecure insurance details are up to date.',
-    read: true,
-  },
-];
+import { useCareData } from '../context/CareDataContext';
 
 const NotificationScreen: React.FC = () => {
-  const [items, setItems] = useState(INITIAL_NOTIFICATIONS);
-
-  const unreadCount = items.filter((i) => !i.read).length;
-
-  const markAllRead = () => {
-    setItems((prev) => prev.map((item) => ({ ...item, read: true })));
-  };
-
-  const toggleRead = (id: string) => {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, read: !item.read } : item))
-    );
-  };
+  const {
+    useFirestore,
+    notifications,
+    unreadNotificationsCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+  } = useCareData();
 
   return (
     <div className="space-y-5">
@@ -59,14 +19,16 @@ const NotificationScreen: React.FC = () => {
             Notifications
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            <span className="font-mono tabular-nums">{unreadCount}</span> unread updates
+            <span className="font-mono tabular-nums">{unreadNotificationsCount}</span> unread updates
+            <span aria-hidden="true"> · </span>
+            <span>{useFirestore ? 'Synced with Firebase' : 'Saved locally'}</span>
           </p>
         </div>
 
-        {unreadCount > 0 && (
+        {unreadNotificationsCount > 0 && (
           <button
             type="button"
-            onClick={markAllRead}
+            onClick={() => markAllNotificationsRead()}
             className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-[#2260FF] hover:text-[#2260FF] transition-colors self-start sm:self-auto cursor-pointer"
           >
             <CheckCheck className="h-4 w-4" />
@@ -76,11 +38,11 @@ const NotificationScreen: React.FC = () => {
       </div>
 
       <div className="rounded-2xl border border-slate-200/90 bg-white divide-y divide-slate-200/80 overflow-hidden">
-        {items.map((item) => (
+        {notifications.map((item) => (
           <button
             key={item.id}
             type="button"
-            onClick={() => toggleRead(item.id)}
+            onClick={() => markNotificationRead(item.id)}
             className={`flex w-full items-start justify-between gap-4 px-5 py-4 sm:px-6 text-left transition-colors hover:bg-slate-50 cursor-pointer ${
               item.read ? 'bg-white' : 'bg-[#FAFBFD]'
             }`}
