@@ -504,13 +504,17 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const addNotification = useCallback(
     async (item: Omit<UserNotificationItem, 'id' | 'read'>) => {
-      const id = `notif_${Date.now()}`;
+      const id = `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const title = (item.title.trim() || 'Care Update').slice(0, 160);
+      const category = item.category.trim().slice(0, 48);
+      const time = item.time.trim().slice(0, 64);
+      const description = item.description.trim().slice(0, 400);
       const newNotif: UserNotificationItem = {
         id,
-        title: item.title.slice(0, 160),
-        category: item.category.slice(0, 48),
-        time: item.time.slice(0, 64),
-        description: item.description.slice(0, 400),
+        title,
+        category,
+        time,
+        description,
         read: false,
       };
       if (useFirestore && user) {
@@ -519,7 +523,11 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         try {
           await setDoc(doc(db, 'users', user.uid, 'notifications', id), {
             ownerId: user.uid,
-            ...newNotif,
+            title,
+            category,
+            time,
+            description,
+            read: false,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -539,19 +547,24 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     await Promise.all(
       notifications.map(async (item) => {
         const docId = sanitizeDocId(item.id);
+        const path = `users/${user.uid}/notifications/${docId}`;
         const ref = doc(db, 'users', user.uid, 'notifications', docId);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          await setDoc(ref, {
-            ownerId: user.uid,
-            title: item.title.slice(0, 160),
-            category: item.category.slice(0, 48),
-            time: item.time.slice(0, 64),
-            description: item.description.slice(0, 400),
-            read: item.read,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+        try {
+          const snap = await getDoc(ref);
+          if (!snap.exists()) {
+            await setDoc(ref, {
+              ownerId: user.uid,
+              title: (item.title.trim() || 'Care Update').slice(0, 160),
+              category: item.category.trim().slice(0, 48),
+              time: item.time.trim().slice(0, 64),
+              description: item.description.trim().slice(0, 400),
+              read: Boolean(item.read),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, path);
         }
       })
     );
@@ -589,10 +602,15 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         notifications.map(async (n) => {
           const docId = sanitizeDocId(n.id);
           if (!n.read) {
-            await updateDoc(doc(db, 'users', user.uid, 'notifications', docId), {
-              read: true,
-              updatedAt: serverTimestamp(),
-            });
+            const path = `users/${user.uid}/notifications/${docId}`;
+            try {
+              await updateDoc(doc(db, 'users', user.uid, 'notifications', docId), {
+                read: true,
+                updatedAt: serverTimestamp(),
+              });
+            } catch (err) {
+              handleFirestoreError(err, OperationType.UPDATE, path);
+            }
           }
         })
       );
@@ -603,9 +621,9 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const saveAppointment = useCallback(
     async (apt: Omit<Appointment, 'id'>) => {
-      const id = `apt_${Date.now()}`;
+      const id = `apt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const payload: Record<string, unknown> = {
-        title: apt.title.trim().slice(0, 160),
+        title: (apt.title.trim() || 'Clinical Visit').slice(0, 160),
         date: apt.date.trim().slice(0, 32),
         time: apt.time.trim().slice(0, 32),
       };
@@ -665,14 +683,14 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const id = sanitizeDocId(`hosp_${place.placeId}`);
       const record: Record<string, unknown> = {
         placeId: place.placeId.slice(0, 160),
-        name: place.name.slice(0, 160),
+        name: (place.name.trim() || 'Medical Facility').slice(0, 160),
         address: (place.address || place.fullAddress || '').slice(0, 240),
         phone: (place.phone || '').slice(0, 48),
         facilityType: (place.facilityType || 'Hospital').slice(0, 80),
         googleMapsUri: (place.googleMapsUri || '').slice(0, 512),
         websiteUri: (place.websiteUri || '').slice(0, 512),
       };
-      if (typeof place.rating === 'number') {
+      if (typeof place.rating === 'number' && Number.isFinite(place.rating)) {
         record.rating = place.rating;
       }
 
@@ -754,22 +772,27 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     await Promise.all(
       prescriptions.map(async (item) => {
         const docId = sanitizeDocId(item.id);
+        const path = `users/${user.uid}/prescriptions/${docId}`;
         const ref = doc(db, 'users', user.uid, 'prescriptions', docId);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          await setDoc(ref, {
-            ownerId: user.uid,
-            name: item.name.slice(0, 120),
-            dosage: item.dosage.slice(0, 64),
-            schedule: item.schedule.slice(0, 160),
-            prescriber: item.prescriber.slice(0, 120),
-            pharmacyName: item.pharmacyName.slice(0, 160),
-            date: item.date.slice(0, 32),
-            refillsLeft: Math.max(0, Math.min(99, Math.floor(item.refillsLeft))),
-            refillRequested: Boolean(item.refillRequested),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+        try {
+          const snap = await getDoc(ref);
+          if (!snap.exists()) {
+            await setDoc(ref, {
+              ownerId: user.uid,
+              name: (item.name.trim() || 'Medication').slice(0, 120),
+              dosage: item.dosage.slice(0, 64),
+              schedule: item.schedule.slice(0, 160),
+              prescriber: item.prescriber.slice(0, 120),
+              pharmacyName: item.pharmacyName.slice(0, 160),
+              date: item.date.slice(0, 32),
+              refillsLeft: Math.max(0, Math.min(99, Math.floor(item.refillsLeft))),
+              refillRequested: Boolean(item.refillRequested),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, path);
         }
       })
     );
@@ -777,10 +800,12 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const addPrescription = useCallback(
     async (item: Omit<PrescriptionItem, 'id' | 'refillRequested'>) => {
-      const id = `rx_${Date.now()}`;
+      const id = `rx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const cleanName = (item.name.trim() || 'Medication').slice(0, 120);
       const newRx: PrescriptionItem = {
         id,
         ...item,
+        name: cleanName,
         refillRequested: false,
       };
       if (useFirestore && user) {
@@ -789,7 +814,7 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         try {
           await setDoc(doc(db, 'users', user.uid, 'prescriptions', id), {
             ownerId: user.uid,
-            name: item.name.slice(0, 120),
+            name: cleanName,
             dosage: item.dosage.slice(0, 64),
             schedule: item.schedule.slice(0, 160),
             prescriber: item.prescriber.slice(0, 120),
@@ -875,21 +900,26 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     await Promise.all(
       labResults.map(async (item) => {
         const docId = sanitizeDocId(item.id);
+        const path = `users/${user.uid}/labResults/${docId}`;
         const ref = doc(db, 'users', user.uid, 'labResults', docId);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          await setDoc(ref, {
-            ownerId: user.uid,
-            test: item.test.slice(0, 160),
-            result: item.result.slice(0, 64),
-            date: item.date.slice(0, 32),
-            clinician: item.clinician.slice(0, 120),
-            facilityName: item.facilityName.slice(0, 160),
-            reference: item.reference.slice(0, 240),
-            notes: item.notes.slice(0, 500),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
+        try {
+          const snap = await getDoc(ref);
+          if (!snap.exists()) {
+            await setDoc(ref, {
+              ownerId: user.uid,
+              test: (item.test.trim() || 'Diagnostic Report').slice(0, 160),
+              result: (item.result.trim() || 'Reviewed').slice(0, 64),
+              date: item.date.slice(0, 32),
+              clinician: item.clinician.slice(0, 120),
+              facilityName: item.facilityName.slice(0, 160),
+              reference: item.reference.slice(0, 240),
+              notes: item.notes.slice(0, 500),
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, path);
         }
       })
     );
@@ -897,16 +927,23 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const addLabResult = useCallback(
     async (item: Omit<LabResultItem, 'id'>) => {
-      const id = `lab_${Date.now()}`;
-      const newLab: LabResultItem = { id, ...item };
+      const id = `lab_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const cleanTest = (item.test.trim() || 'Diagnostic Report').slice(0, 160);
+      const cleanResult = (item.result.trim() || 'Reviewed').slice(0, 64);
+      const newLab: LabResultItem = {
+        id,
+        ...item,
+        test: cleanTest,
+        result: cleanResult,
+      };
       if (useFirestore && user) {
         await seedDefaultLabsIfNeeded();
         const path = `users/${user.uid}/labResults/${id}`;
         try {
           await setDoc(doc(db, 'users', user.uid, 'labResults', id), {
             ownerId: user.uid,
-            test: item.test.slice(0, 160),
-            result: item.result.slice(0, 64),
+            test: cleanTest,
+            result: cleanResult,
             date: item.date.slice(0, 32),
             clinician: item.clinician.slice(0, 120),
             facilityName: item.facilityName.slice(0, 160),
@@ -923,10 +960,10 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       await addNotification({
-        title: `Lab Added: ${item.test}`,
+        title: `Lab Added: ${cleanTest}`,
         category: 'Diagnostics',
         time: item.date || 'Just now',
-        description: `Result recorded as ${item.result}${
+        description: `Result recorded as ${cleanResult}${
           item.facilityName ? ` at ${item.facilityName}` : ''
         }.`,
       });
