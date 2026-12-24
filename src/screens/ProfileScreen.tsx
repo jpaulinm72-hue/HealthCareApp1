@@ -1,29 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Trash2, User } from 'lucide-react';
+import { Camera, LogOut, Trash2, User } from 'lucide-react';
 import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { ProfileInfo, ScreenName } from '../types';
-import { deleteCurrentAccount, loginWithGoogle } from '../services/authService';
-import { useFirebase } from '../context/FirebaseContext';
+import {
+  deleteCurrentAccount,
+  loginWithGoogle,
+  logoutUser,
+  resendVerificationEmail,
+} from '../services/authService';
+import {
+  PROFILE_STORAGE_KEY,
+  readPendingSignupProfile,
+  savePendingSignupProfile,
+  useFirebase,
+} from '../context/FirebaseContext';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 
 interface ProfileScreenProps {
   onNavigate: (screen: ScreenName) => void;
+  onLogout?: () => Promise<void> | void;
 }
 
-const STORAGE_KEY = 'drgpt_profile_info';
-
-const defaultProfile: ProfileInfo = {
-  name: 'Jane Doe',
-  gender: 'Female',
-  dateOfBirth: '1990-01-01',
-  email: 'jane.doe@example.com',
-  phone: '+123 456 7890',
-  height: '170 cm',
-  weight: '65 kg',
+const emptyProfile: ProfileInfo = {
+  name: '',
+  gender: '',
+  dateOfBirth: '',
+  email: '',
+  phone: '',
+  height: '',
+  weight: '',
   smokes: false,
   drinksAlcohol: false,
   avatar: '',
-  userId: '123456',
+  userId: '',
   chronicDiseases: 'None',
   allergies: 'None',
   medications: 'None',
@@ -35,26 +44,73 @@ const defaultProfile: ProfileInfo = {
   symptomList: 'None',
 };
 
-const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
-  const { user, authReady, ensureUserProfile } = useFirebase();
-  const useFirestore = Boolean(authReady && user && user.emailVerified);
+const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate, onLogout }) => {
+  const { user, authReady, emailVerified, ensureUserProfile, refreshUser } = useFirebase();
+  const useFirestore = Boolean(authReady && user && emailVerified);
 
   const [isEditing, setIsEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [checkingVerification, setCheckingVerification] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [profileInfo, setProfileInfo] = useState<ProfileInfo>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : defaultProfile;
+      const saved = localStorage.getItem(PROFILE_STORAGE_KEY);
+      return saved ? { ...emptyProfile, ...JSON.parse(saved) } : emptyProfile;
     } catch {
-      return defaultProfile;
+      return emptyProfile;
     }
   });
 
   useEffect(() => {
-    if (!useFirestore || !user) return;
+    if (!authReady) return;
+    if (!user) {
+      setProfileInfo(emptyProfile);
+      return;
+    }
+
+    if (!useFirestore) {
+      const pending = readPendingSignupProfile(user.uid);
+      let matchedLocal: Partial<ProfileInfo> = {};
+      try {
+        const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<ProfileInfo>;
+          const sameUser =
+            parsed.userId === user.uid ||
+            Boolean(
+              parsed.email &&
+                user.email &&
+                parsed.email.toLowerCase() === user.email.toLowerCase()
+            );
+          if (sameUser) matchedLocal = parsed;
+        }
+      } catch {
+        // ignore storage errors
+      }
+
+      setProfileInfo({
+        ...emptyProfile,
+        ...matchedLocal,
+        userId: user.uid,
+        name: pending?.name || matchedLocal.name || user.displayName || '',
+        email: pending?.email || matchedLocal.email || user.email || '',
+        phone: pending?.phone ?? matchedLocal.phone ?? '',
+        dateOfBirth: pending?.dateOfBirth ?? matchedLocal.dateOfBirth ?? '',
+        gender: pending?.gender ?? matchedLocal.gender ?? '',
+        height: pending?.height ?? matchedLocal.height ?? '',
+        weight: pending?.weight ?? matchedLocal.weight ?? '',
+        smokes: typeof pending?.smokes === 'boolean' ? pending.smokes : Boolean(matchedLocal.smokes),
+        drinksAlcohol:
+          typeof pending?.drinksAlcohol === 'boolean'
+            ? pending.drinksAlcohol
+            : Boolean(matchedLocal.drinksAlcohol),
+        avatar: pending?.avatar || matchedLocal.avatar || user.photoURL || '',
+      });
+      return;
+    }
+
     const userPath = `users/${user.uid}`;
     const unsubscribe = onSnapshot(
       doc(db, 'users', user.uid),
@@ -63,16 +119,25 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
           const data = snapshot.data();
           setProfileInfo((prev) => ({
             ...prev,
-            name: String(data.name || user.displayName || prev.name),
-            gender: String(data.gender ?? prev.gender),
-            dateOfBirth: String(data.dateOfBirth ?? prev.dateOfBirth),
-            email: String(data.email || user.email || prev.email),
-            phone: String(data.phone ?? prev.phone),
-            height: String(data.height ?? prev.height),
-            weight: String(data.weight ?? prev.weight),
+            userId: user.uid,
+            name: String(data.name || user.displayName || prev.name || ''),
+            gender: String(data.gender ?? ''),
+            dateOfBirth: String(data.dateOfBirth ?? ''),
+            email: String(data.email || user.email || prev.email || ''),
+            phone: String(data.phone ?? ''),
+            height: String(data.height ?? ''),
+            weight: String(data.weight ?? ''),
             smokes: Boolean(data.smokes),
             drinksAlcohol: Boolean(data.drinksAlcohol),
             avatar: String(data.avatar || user.photoURL || ''),
+          }));
+        } else {
+          setProfileInfo((prev) => ({
+            ...prev,
+            userId: user.uid,
+            name: user.displayName || prev.name || '',
+            email: user.email || prev.email || '',
+            avatar: user.photoURL || prev.avatar || '',
           }));
         }
       },
@@ -82,7 +147,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
     );
 
     return () => unsubscribe();
-  }, [useFirestore, user]);
+  }, [authReady, useFirestore, user]);
 
   const handleInputChange = <K extends keyof ProfileInfo>(key: K, value: ProfileInfo[K]) => {
     setProfileInfo((prev) => ({ ...prev, [key]: value }));
@@ -113,9 +178,25 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
         } catch (err) {
           handleFirestoreError(err, OperationType.UPDATE, userPath);
         }
+      } else if (user) {
+        const safeAvatar =
+          profileInfo.avatar.length <= 2048 ? profileInfo.avatar : user.photoURL || '';
+        savePendingSignupProfile(user.uid, {
+          name: profileInfo.name,
+          email: profileInfo.email,
+          phone: profileInfo.phone,
+          dateOfBirth: profileInfo.dateOfBirth,
+          gender: profileInfo.gender,
+          height: profileInfo.height,
+          weight: profileInfo.weight,
+          smokes: profileInfo.smokes,
+          drinksAlcohol: profileInfo.drinksAlcohol,
+          avatar: safeAvatar,
+        });
+        setStatusMessage('Profile changes saved locally. Verify your email to sync to cloud.');
       } else {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(profileInfo));
+          localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profileInfo));
           window.dispatchEvent(new CustomEvent('drgpt-local-sync'));
           setStatusMessage('Profile changes saved.');
         } catch {
@@ -126,6 +207,31 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
       setStatusMessage('');
     }
     setIsEditing(!isEditing);
+  };
+
+  const handleResendVerification = async () => {
+    try {
+      await resendVerificationEmail();
+      setStatusMessage('Verification email sent. Please check your inbox and spam folder.');
+    } catch {
+      setStatusMessage('Could not resend verification email right now. Please try again shortly.');
+    }
+  };
+
+  const handleCheckVerified = async () => {
+    setCheckingVerification(true);
+    try {
+      const verified = await refreshUser();
+      if (verified) {
+        setStatusMessage('Email verified! Your profile is now synced to the cloud.');
+      } else {
+        setStatusMessage('Your email is not verified yet. Click the link in your inbox, then try again.');
+      }
+    } catch {
+      setStatusMessage('Could not refresh verification status. Please try again.');
+    } finally {
+      setCheckingVerification(false);
+    }
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -150,6 +256,19 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
         'Failed to delete account. Please sign in again recently before deleting your account.'
       );
       setConfirmDelete(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      if (onLogout) {
+        await onLogout();
+      } else {
+        await logoutUser();
+        onNavigate('LoginScreen');
+      }
+    } catch {
+      setStatusMessage('Failed to log out. Please try again.');
     }
   };
 
@@ -189,7 +308,33 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
         </button>
       </div>
 
-      {authReady && !useFirestore && (
+      {authReady && user && !emailVerified && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>
+            Verify your email address ({user.email}) to sync your profile to the cloud. Your signup
+            details are saved locally in the meantime.
+          </span>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleResendVerification}
+              className="min-h-[38px] rounded-xl border border-amber-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 whitespace-nowrap cursor-pointer"
+            >
+              Resend Email
+            </button>
+            <button
+              type="button"
+              onClick={handleCheckVerified}
+              disabled={checkingVerification}
+              className="min-h-[38px] rounded-xl bg-[#2260FF] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1a4fd6] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+            >
+              {checkingVerification ? 'Checking...' : "I've Verified"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {authReady && !user && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#2260FF]/20 bg-[#EFF4FF] px-4 py-3 text-sm text-slate-700">
           <span>Sign in with Google to sync your profile details across devices.</span>
           <button
@@ -327,14 +472,25 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({ onNavigate }) => {
           </div>
 
           <div className="border-t border-slate-200/80 pt-5 flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(true)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
-            >
-              <Trash2 className="h-4 w-4" />
-              <span>Delete Account</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Log Out</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>Delete Account</span>
+              </button>
+            </div>
 
             <button
               type="button"

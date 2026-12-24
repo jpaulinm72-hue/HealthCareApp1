@@ -31,7 +31,7 @@ interface ChatScreenProps {
 const DEFAULT_BOT_MESSAGE: ChatMessage = {
   id: 'welcome_msg',
   sender: 'bot',
-  text: 'Hello, I am Dr. GPT. I can review your synced allergies, medications, prescriptions, lab results, and saved hospitals to give tailored wellness guidance. How can I help you today?',
+  text: 'Hello, I am Kimia Health. I can review your synced allergies, medications, prescriptions, lab results, and saved hospitals to give tailored wellness guidance. How can I help you today?',
   urgency: 'routine',
   suggestedAction: 'none',
 };
@@ -212,7 +212,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({ onNavigate }) => {
 
       if (!res.ok || !data.reply) {
         setErrorMsg(
-          data.error || 'Dr. GPT is temporarily unavailable. Please try again in a moment.'
+          data.error || 'Kimia Health is temporarily unavailable. Please try again in a moment.'
         );
         return;
       }
@@ -265,7 +265,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({ onNavigate }) => {
             </span>
             <div>
               <h2 className="font-display text-base font-semibold text-slate-900">
-                Dr. GPT Consultation
+                Kimia Health Consultation
               </h2>
               <p className="text-xs text-slate-500">
                 {useFirestore ? 'Synced with Firebase records' : 'Synced with session records'}
@@ -348,7 +348,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({ onNavigate }) => {
                 className={`flex flex-col ${isBot ? 'items-start' : 'items-end'}`}
               >
                 <span className="mb-1 px-1 text-[11px] font-medium text-slate-400">
-                  {isBot ? 'Dr. GPT' : 'You'}
+                  {isBot ? 'Kimia Health' : 'You'}
                   {isBot && msg.urgency === 'urgent' && (
                     <span className="ml-2 font-semibold text-red-600">· Urgent Care Advised</span>
                   )}
@@ -385,7 +385,7 @@ const ChatScreen: React.FC<ChatScreenProps> = ({ onNavigate }) => {
 
           {sending && (
             <div className="flex flex-col items-start">
-              <span className="mb-1 px-1 text-[11px] font-medium text-slate-400">Dr. GPT</span>
+              <span className="mb-1 px-1 text-[11px] font-medium text-slate-400">Kimia Health</span>
               <div className="rounded-2xl rounded-tl-sm bg-[#F1F5F9] px-4 py-3 text-sm text-slate-500">
                 Reviewing your health context and preparing guidance...
               </div>

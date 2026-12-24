@@ -21,7 +21,7 @@ import {
   SavedHospital,
   UserNotificationItem,
 } from '../types';
-import { useFirebase } from './FirebaseContext';
+import { readPendingSignupProfile, useFirebase } from './FirebaseContext';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 
 interface IntakeSummary {
@@ -35,90 +35,26 @@ interface IntakeSummary {
   medications: string;
 }
 
-const DEFAULT_PRESCRIPTIONS: PrescriptionItem[] = [
-  {
-    id: 'rx_default_1',
-    name: 'Aspirin',
-    dosage: '100mg',
-    schedule: 'Once daily with food',
-    prescriber: 'Dr. John Smith',
-    pharmacyName: 'Primary Care Pharmacy',
-    date: '2025-01-12',
-    refillsLeft: 2,
-    refillRequested: false,
-  },
-  {
-    id: 'rx_default_2',
-    name: 'Metformin',
-    dosage: '500mg',
-    schedule: 'Twice daily with meals',
-    prescriber: 'Dr. Sunita Rao',
-    pharmacyName: 'Primary Care Pharmacy',
-    date: '2025-02-15',
-    refillsLeft: 1,
-    refillRequested: false,
-  },
-];
-
-const DEFAULT_LAB_RESULTS: LabResultItem[] = [
-  {
-    id: 'lab_default_1',
-    test: 'Complete Blood Panel (CBC)',
-    result: 'Normal',
-    date: '2025-01-12',
-    clinician: 'Dr. Sunita Rao',
-    facilityName: 'Central Diagnostic Lab',
-    reference: 'WBC 5.8 · RBC 4.7 · Hgb 14.2 g/dL',
-    notes: 'All hematology markers fall comfortably within standard reference ranges.',
-  },
-  {
-    id: 'lab_default_2',
-    test: 'Chest X-Ray Screening',
-    result: 'No Issues',
-    date: '2025-02-15',
-    clinician: 'Dr. John Smith',
-    facilityName: 'Heart & Vascular Imaging',
-    reference: 'Clear lung fields · Normal silhouette',
-    notes: 'No acute cardiopulmonary abnormalities identified during imaging review.',
-  },
-];
-
-const DEFAULT_INSURANCE: InsurancePolicyData = {
-  provider: 'HealthSecure',
-  planName: 'Comprehensive Care PPO',
-  policyNumber: 'HS123456789',
-  groupNumber: 'GRP-4820',
-  validUntil: '2026-12-31',
-  memberName: 'Patient Member',
+const EMPTY_INSURANCE: InsurancePolicyData = {
+  provider: '',
+  planName: '',
+  policyNumber: '',
+  groupNumber: '',
+  validUntil: '',
+  memberName: '',
   preferredHospital: '',
 };
 
-const DEFAULT_NOTIFICATIONS: UserNotificationItem[] = [
-  {
-    id: 'notif_default_1',
-    title: 'Lab Results Ready',
-    category: 'Diagnostics',
-    time: 'Today',
-    description: 'Your recent Complete Blood Panel (CBC) report is ready for review.',
-    read: false,
-  },
-  {
-    id: 'notif_default_2',
-    title: 'Daily Hydration Tip',
-    category: 'Wellness',
-    time: 'Yesterday',
-    description: 'Drink at least 8 glasses of water today for steady hydration.',
-    read: true,
-  },
-  {
-    id: 'notif_default_3',
-    title: 'Insurance Coverage Active',
-    category: 'Coverage',
-    time: '3 days ago',
-    description: 'Your insurance card is ready for hospital check-in.',
-    read: true,
-  },
-];
+const LEGACY_FAKE_RX_IDS = new Set(['rx_default_1', 'rx_default_2']);
+const LEGACY_FAKE_LAB_IDS = new Set(['lab_default_1', 'lab_default_2']);
+const LEGACY_FAKE_NOTIF_IDS = new Set(['notif_default_1', 'notif_default_2', 'notif_default_3']);
+
+function stripLegacyFakeInsurance(policy: InsurancePolicyData): InsurancePolicyData {
+  if (policy.provider === 'HealthSecure' && policy.policyNumber === 'HS123456789') {
+    return EMPTY_INSURANCE;
+  }
+  return policy;
+}
 
 const LS_KEYS = {
   appointments: 'drgpt_appointments',
@@ -183,11 +119,32 @@ interface CareDataContextValue {
 const CareDataContext = createContext<CareDataContextValue>({} as CareDataContextValue);
 
 export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, authReady, ensureUserProfile } = useFirebase();
-  const useFirestore = Boolean(authReady && user && user.emailVerified);
+  const { user, authReady, emailVerified, ensureUserProfile } = useFirebase();
+  const useFirestore = Boolean(authReady && user && emailVerified);
 
   const refreshLocalProfileAndIntake = useCallback(() => {
-    setProfile(loadJson<Partial<ProfileInfo> | null>(LS_KEYS.profile, null));
+    const local = loadJson<Partial<ProfileInfo> | null>(LS_KEYS.profile, null);
+    if (user && !emailVerified) {
+      const pending = readPendingSignupProfile(user.uid);
+      const sameUser =
+        local &&
+        (local.userId === user.uid ||
+          Boolean(
+            local.email &&
+              user.email &&
+              local.email.toLowerCase() === user.email.toLowerCase()
+          ));
+      setProfile({
+        ...(sameUser ? local : {}),
+        name: pending?.name || (sameUser ? local?.name : '') || user.displayName || '',
+        email: pending?.email || (sameUser ? local?.email : '') || user.email || '',
+        phone: pending?.phone ?? (sameUser ? local?.phone : '') ?? '',
+        dateOfBirth: pending?.dateOfBirth ?? (sameUser ? local?.dateOfBirth : '') ?? '',
+        avatar: pending?.avatar || (sameUser ? local?.avatar : '') || user.photoURL || '',
+      });
+    } else {
+      setProfile(local);
+    }
     const parsed = loadJson<{
       medicalHistory?: { allergies?: string; medications?: string };
       lifestyle?: { dietType?: string; exerciseFrequency?: string };
@@ -206,9 +163,10 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         medications: parsed.medicalHistory?.medications || '',
       });
     }
-  }, []);
+  }, [emailVerified, user]);
 
   useEffect(() => {
+    refreshLocalProfileAndIntake();
     const handler = () => refreshLocalProfileAndIntake();
     window.addEventListener('drgpt-local-sync', handler);
     return () => window.removeEventListener('drgpt-local-sync', handler);
@@ -221,16 +179,22 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     loadJson(LS_KEYS.hospitals, [])
   );
   const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>(() =>
-    loadJson(LS_KEYS.prescriptions, DEFAULT_PRESCRIPTIONS)
+    loadJson<PrescriptionItem[]>(LS_KEYS.prescriptions, []).filter(
+      (p) => !LEGACY_FAKE_RX_IDS.has(p.id)
+    )
   );
   const [labResults, setLabResults] = useState<LabResultItem[]>(() =>
-    loadJson(LS_KEYS.labResults, DEFAULT_LAB_RESULTS)
+    loadJson<LabResultItem[]>(LS_KEYS.labResults, []).filter(
+      (l) => !LEGACY_FAKE_LAB_IDS.has(l.id)
+    )
   );
   const [insurance, setInsurance] = useState<InsurancePolicyData>(() =>
-    loadJson(LS_KEYS.insurance, DEFAULT_INSURANCE)
+    stripLegacyFakeInsurance(loadJson<InsurancePolicyData>(LS_KEYS.insurance, EMPTY_INSURANCE))
   );
   const [notifications, setNotifications] = useState<UserNotificationItem[]>(() =>
-    loadJson(LS_KEYS.notifications, DEFAULT_NOTIFICATIONS)
+    loadJson<UserNotificationItem[]>(LS_KEYS.notifications, []).filter(
+      (n) => !LEGACY_FAKE_NOTIF_IDS.has(n.id)
+    )
   );
   const [profile, setProfile] = useState<Partial<ProfileInfo> | null>(() =>
     loadJson<Partial<ProfileInfo> | null>(LS_KEYS.profile, null)
@@ -360,7 +324,7 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       query(collection(db, 'users', uid, 'prescriptions'), where('ownerId', '==', uid)),
       (snapshot) => {
         if (snapshot.empty) {
-          setPrescriptions(DEFAULT_PRESCRIPTIONS);
+          setPrescriptions([]);
           return;
         }
         setPrescriptions(
@@ -389,7 +353,7 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       query(collection(db, 'users', uid, 'labResults'), where('ownerId', '==', uid)),
       (snapshot) => {
         if (snapshot.empty) {
-          setLabResults(DEFAULT_LAB_RESULTS);
+          setLabResults([]);
           return;
         }
         setLabResults(
@@ -419,19 +383,16 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (snap.exists()) {
           const d = snap.data();
           setInsurance({
-            provider: String(d.provider || DEFAULT_INSURANCE.provider),
-            planName: String(d.planName || DEFAULT_INSURANCE.planName),
-            policyNumber: String(d.policyNumber || DEFAULT_INSURANCE.policyNumber),
-            groupNumber: String(d.groupNumber || DEFAULT_INSURANCE.groupNumber),
-            validUntil: String(d.validUntil || DEFAULT_INSURANCE.validUntil),
-            memberName: String(d.memberName || user.displayName || DEFAULT_INSURANCE.memberName),
+            provider: String(d.provider || ''),
+            planName: String(d.planName || ''),
+            policyNumber: String(d.policyNumber || ''),
+            groupNumber: String(d.groupNumber || ''),
+            validUntil: String(d.validUntil || ''),
+            memberName: String(d.memberName || user.displayName || ''),
             preferredHospital: String(d.preferredHospital || ''),
           });
         } else {
-          setInsurance((prev) => ({
-            ...prev,
-            memberName: user.displayName || prev.memberName,
-          }));
+          setInsurance(EMPTY_INSURANCE);
         }
       },
       (err) => {
@@ -443,7 +404,7 @@ export const CareDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       query(collection(db, 'users', uid, 'notifications'), where('ownerId', '==', uid)),
       (snapshot) => {
         if (snapshot.empty) {
-          setNotifications(DEFAULT_NOTIFICATIONS);
+          setNotifications([]);
           return;
         }
         setNotifications(

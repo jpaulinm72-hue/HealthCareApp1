@@ -27,7 +27,7 @@ const PrescriptionsScreen: React.FC<PrescriptionsScreenProps> = ({ onNavigate })
     prescriber: '',
     pharmacyName: savedHospitals[0]?.name || '',
     date: new Date().toISOString().slice(0, 10),
-    refillsLeft: '2',
+    refillsLeft: '',
   });
 
   const visibleItems = useMemo(() => {
@@ -44,10 +44,10 @@ const PrescriptionsScreen: React.FC<PrescriptionsScreenProps> = ({ onNavigate })
     try {
       await addPrescription({
         name: form.name.trim(),
-        dosage: form.dosage.trim() || 'As directed',
-        schedule: form.schedule.trim() || 'Once daily',
-        prescriber: form.prescriber.trim() || 'Primary Physician',
-        pharmacyName: form.pharmacyName.trim() || 'Preferred Pharmacy',
+        dosage: form.dosage.trim(),
+        schedule: form.schedule.trim(),
+        prescriber: form.prescriber.trim(),
+        pharmacyName: form.pharmacyName.trim(),
         date: form.date || new Date().toISOString().slice(0, 10),
         refillsLeft: Math.max(0, Number(form.refillsLeft) || 0),
       });
@@ -59,7 +59,7 @@ const PrescriptionsScreen: React.FC<PrescriptionsScreenProps> = ({ onNavigate })
         prescriber: '',
         pharmacyName: savedHospitals[0]?.name || '',
         date: new Date().toISOString().slice(0, 10),
-        refillsLeft: '2',
+        refillsLeft: '',
       });
     } finally {
       setSaving(false);
@@ -125,15 +125,36 @@ const PrescriptionsScreen: React.FC<PrescriptionsScreenProps> = ({ onNavigate })
 
       <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
         {visibleItems.length === 0 ? (
-          <div className="p-10 text-center">
-            <p className="text-sm font-medium text-slate-700">No refill requests yet.</p>
-            <button
-              type="button"
-              onClick={() => setFilter('all')}
-              className="mt-2 text-xs font-semibold text-[#2260FF] hover:underline cursor-pointer"
-            >
-              View all medications
-            </button>
+          <div className="p-10 text-center space-y-2.5">
+            <p className="text-sm font-medium text-slate-700">
+              {filter === 'requested'
+                ? 'No refill requests yet.'
+                : 'No prescriptions added yet.'}
+            </p>
+            {filter === 'requested' ? (
+              <button
+                type="button"
+                onClick={() => setFilter('all')}
+                className="text-xs font-semibold text-[#2260FF] hover:underline cursor-pointer"
+              >
+                View all medications
+              </button>
+            ) : (
+              <>
+                <p className="text-xs text-slate-500">
+                  Add your real prescriptions prescribed by your doctor to track schedules and
+                  refills.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="mt-1 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#2260FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a4fd6] cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Prescription</span>
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="divide-y divide-slate-200/80">
@@ -155,9 +176,11 @@ const PrescriptionsScreen: React.FC<PrescriptionsScreenProps> = ({ onNavigate })
                         {item.dosage}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-600">
-                      {item.schedule} <span aria-hidden="true">·</span> {item.prescriber}
-                    </p>
+                    {(item.schedule || item.prescriber) && (
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {[item.schedule, item.prescriber].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
                     <p className="mt-1 text-xs text-slate-500">
                       Prescribed <span className="font-mono tabular-nums">{item.date}</span>
                       <span aria-hidden="true"> · </span>

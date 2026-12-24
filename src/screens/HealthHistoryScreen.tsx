@@ -45,7 +45,7 @@ const HealthHistoryScreen: React.FC<HealthHistoryScreenProps> = ({ onNavigate })
           <p className="text-sm leading-relaxed text-slate-600">
             {intakeSummary?.allergies
               ? `Recorded allergies: ${intakeSummary.allergies}.`
-              : 'No allergies recorded yet. Update your intake form to share allergy sensitivities with Dr. GPT Consult.'}
+              : 'No allergies recorded yet. Update your intake form to share allergy sensitivities with Kimia Health Consult.'}
           </p>
         </div>
 

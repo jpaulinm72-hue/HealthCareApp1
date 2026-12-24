@@ -37,6 +37,8 @@ const InsuranceScreen: React.FC = () => {
     }
   };
 
+  const hasPolicy = Boolean(insurance.provider.trim() || insurance.policyNumber.trim());
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -56,18 +58,40 @@ const InsuranceScreen: React.FC = () => {
           className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-[#2260FF] hover:text-[#2260FF] transition-colors self-start sm:self-auto cursor-pointer"
         >
           {editing ? <X className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-          <span>{editing ? 'Cancel Edit' : 'Edit Policy'}</span>
+          <span>{editing ? 'Cancel Edit' : hasPolicy ? 'Edit Policy' : 'Add Policy'}</span>
         </button>
       </div>
 
+      {!hasPolicy && !editing ? (
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-10 text-center space-y-3">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EFF4FF] text-[#2260FF]">
+            <ShieldCheck className="h-6 w-6" />
+          </span>
+          <h3 className="font-display text-lg font-semibold text-slate-900">
+            No insurance policy added yet
+          </h3>
+          <p className="mx-auto max-w-md text-sm text-slate-500">
+            Enter your real health insurance details so your digital member card is ready when you
+            check in at a hospital or clinic.
+          </p>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2260FF] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1a4fd6] transition-colors cursor-pointer"
+          >
+            <Pencil className="h-4 w-4" />
+            <span>Add Insurance Policy</span>
+          </button>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Digital Member Card */}
         <div className="lg:col-span-6 rounded-2xl bg-gradient-to-br from-[#132968] via-[#1C45B8] to-[#2260FF] p-6 sm:p-7 text-white shadow-sm">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-medium text-blue-200">{insurance.planName}</p>
+              <p className="text-xs font-medium text-blue-200">{insurance.planName || 'Health Plan'}</p>
               <h3 className="mt-1 font-display text-2xl font-bold tracking-tight">
-                {insurance.provider}
+                {insurance.provider || 'Not specified'}
               </h3>
             </div>
             <ShieldCheck className="h-7 w-7 text-blue-200 shrink-0" />
@@ -77,25 +101,25 @@ const InsuranceScreen: React.FC = () => {
             <div>
               <p className="text-[11px] text-blue-200">Member Name</p>
               <p className="mt-0.5 text-sm font-semibold truncate">
-                {insurance.memberName || user?.displayName || 'Patient Member'}
+                {insurance.memberName || user?.displayName || '—'}
               </p>
             </div>
             <div>
               <p className="text-[11px] text-blue-200">Policy Number</p>
               <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
-                {insurance.policyNumber}
+                {insurance.policyNumber || '—'}
               </p>
             </div>
             <div>
               <p className="text-[11px] text-blue-200">Group ID</p>
               <p className="mt-0.5 font-mono text-sm font-medium tabular-nums">
-                {insurance.groupNumber}
+                {insurance.groupNumber || '—'}
               </p>
             </div>
             <div>
               <p className="text-[11px] text-blue-200">Valid Until</p>
               <p className="mt-0.5 font-mono text-sm font-medium tabular-nums">
-                {insurance.validUntil}
+                {insurance.validUntil || '—'}
               </p>
             </div>
           </div>
@@ -248,7 +272,7 @@ const InsuranceScreen: React.FC = () => {
               <div className="flex items-center justify-between px-5 py-3.5">
                 <dt className="text-slate-500">Valid Until</dt>
                 <dd className="font-mono font-medium text-slate-900 tabular-nums">
-                  {insurance.validUntil}
+                  {insurance.validUntil || '—'}
                 </dd>
               </div>
               <div className="flex items-center justify-between px-5 py-3.5">
@@ -259,12 +283,25 @@ const InsuranceScreen: React.FC = () => {
               </div>
               <div className="flex items-center justify-between px-5 py-3.5">
                 <dt className="text-slate-500">Coverage Status</dt>
-                <dd className="font-medium text-emerald-700">Active</dd>
+                <dd
+                  className={`font-medium ${
+                    insurance.validUntil && insurance.validUntil < new Date().toISOString().slice(0, 10)
+                      ? 'text-red-600'
+                      : 'text-emerald-700'
+                  }`}
+                >
+                  {insurance.validUntil
+                    ? insurance.validUntil < new Date().toISOString().slice(0, 10)
+                      ? 'Expired'
+                      : 'Active'
+                    : 'Recorded'}
+                </dd>
               </div>
             </dl>
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

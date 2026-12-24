@@ -3,6 +3,7 @@ import { AppointmentPrefill, ScreenName } from './types';
 import ErrorBoundary from './components/ErrorBoundary';
 import { FirebaseProvider } from './context/FirebaseContext';
 import { CareDataProvider } from './context/CareDataContext';
+import { logoutUser } from './services/authService';
 import AppShell from './components/AppShell';
 import WelcomeScreen from './screens/WelcomeScreen';
 import AuthScreen from './screens/AuthScreen';
@@ -39,7 +40,7 @@ const SCREEN_TITLES: Partial<Record<ScreenName, string>> = {
   LabResultsScreen: 'Lab Results',
   InsuranceScreen: 'Insurance',
   EmergencyScreen: 'Emergency',
-  ChatScreen: 'Dr. GPT Consult',
+  ChatScreen: 'Kimia Health Consult',
   HealthTipsScreen: 'Health Tips',
   HealthHistoryScreen: 'Health History',
   SettingsScreen: 'Settings',
@@ -82,6 +83,12 @@ const App: React.FC = () => {
   const handleBookWithPrefill = useCallback((prefill: AppointmentPrefill) => {
     setBookingPrefill(prefill);
     setHistory((prev) => [...prev, 'AppointmentsScreen']);
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    await logoutUser();
+    setBookingPrefill(null);
+    setHistory(['AuthScreen', 'LoginScreen']);
   }, []);
 
   const title = SCREEN_TITLES[currentScreen] || 'Overview';
@@ -139,7 +146,7 @@ const App: React.FC = () => {
           />
         );
       case 'ProfileScreen':
-        return <ProfileScreen onNavigate={navigate} />;
+        return <ProfileScreen onNavigate={navigate} onLogout={handleLogout} />;
       case 'PrescriptionsScreen':
         return <PrescriptionsScreen onNavigate={navigate} />;
       case 'LabResultsScreen':
@@ -155,7 +162,7 @@ const App: React.FC = () => {
       case 'NotificationsScreen':
         return <NotificationScreen />;
       case 'SettingsScreen':
-        return <SettingsScreen onNavigate={navigate} />;
+        return <SettingsScreen onNavigate={navigate} onLogout={handleLogout} />;
       case 'UserDataScreen':
         return <UserDataScreen onNavigate={navigate} />;
       default:
@@ -193,6 +200,7 @@ const App: React.FC = () => {
               canGoBack={history.length > 1}
               onNavigate={navigate}
               onBack={goBack}
+              onLogout={handleLogout}
             >
               {renderPortalScreen()}
             </AppShell>

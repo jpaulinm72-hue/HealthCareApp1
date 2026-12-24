@@ -19,9 +19,6 @@ import { useCareData } from '../context/CareDataContext';
 import ResilientImage from '../components/ResilientImage';
 import heroCareImg from '../assets/images/hero_care_portal_1795973035090.jpg';
 import wellnessNutritionImg from '../assets/images/wellness_nutrition_1795973036180.jpg';
-import doctorCardiologistImg from '../assets/images/doctor_cardiologist_1795973034878.jpg';
-import doctorPediatricianImg from '../assets/images/doctor_pediatrician_1795973034974.jpg';
-import doctorGeneralImg from '../assets/images/doctor_general_1795973035917.jpg';
 
 interface HomeScreenProps {
   onNavigate: (screen: ScreenName) => void;
@@ -59,39 +56,13 @@ const HEALTH_TIPS = [
   },
 ];
 
-const FEATURED_DOCTORS = [
-  {
-    id: '1',
-    name: 'Dr. John Smith',
-    specialty: 'Cardiology',
-    availability: 'Next slot Today',
-    location: 'Heart & Vascular Pavilion',
-    avatar: doctorCardiologistImg,
-  },
-  {
-    id: '2',
-    name: 'Dr. Sarah Jenkins',
-    specialty: 'Pediatrics',
-    availability: 'Tomorrow 10:00 AM',
-    location: 'Children’s Care Wing',
-    avatar: doctorPediatricianImg,
-  },
-  {
-    id: '3',
-    name: 'Dr. Sunita Rao',
-    specialty: 'Family Medicine',
-    availability: 'Thu 02:30 PM',
-    location: 'Primary Care Clinic',
-    avatar: doctorGeneralImg,
-  },
-];
-
 const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onBookWithPrefill }) => {
   const { user } = useFirebase();
-  const { appointments, savedHospitals, prescriptions } = useCareData();
+  const { appointments, savedHospitals, prescriptions, profile } = useCareData();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const firstName = user?.displayName?.split(' ')[0] || 'Patient';
+  const fullName = profile?.name || user?.displayName || '';
+  const firstName = fullName.trim().split(' ')[0] || 'there';
 
   const quickActions: Array<{
     title: string;
@@ -109,7 +80,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onBookWithPrefill }
       icon: MapPin,
     },
     {
-      title: 'Dr. GPT Consult',
+      title: 'Kimia Health Consult',
       subtitle: 'AI clinical & symptom guidance',
       screen: 'ChatScreen',
       icon: MessageSquare,
@@ -158,7 +129,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onBookWithPrefill }
               Hello, {firstName}. Let’s prioritize your health today.
             </h2>
             <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-slate-600">
-              Find verified hospitals nearby, consult Dr. GPT with your synced health records, or
+              Find verified hospitals nearby, consult Kimia Health with your synced health records, or
               book appointments directly at real medical centers.
             </p>
           </div>
@@ -190,7 +161,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onBookWithPrefill }
               onClick={() => onNavigate('ChatScreen')}
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2260FF] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1a4fd6] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>Consult Dr. GPT</span>
+              <span>Consult Kimia Health</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
@@ -423,9 +394,13 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onBookWithPrefill }
             <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4">
               <div>
                 <h3 className="font-display text-base font-semibold text-slate-900">
-                  Care Team Directory
+                  Upcoming Visits
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">Available specialists</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {appointments.length > 0
+                    ? `${appointments.length} scheduled appointment${appointments.length > 1 ? 's' : ''}`
+                    : 'Real appointments you schedule'}
+                </p>
               </div>
               <button
                 type="button"
@@ -436,45 +411,64 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, onBookWithPrefill }
               </button>
             </div>
 
-            <div className="divide-y divide-slate-200/80">
-              {FEATURED_DOCTORS.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="flex items-center justify-between gap-3 px-5 py-3.5"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <ResilientImage
-                      src={doc.avatar}
-                      alt={doc.name}
-                      className="h-11 w-11 shrink-0 rounded-full object-cover border border-slate-200"
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-900">{doc.name}</p>
-                      <p className="truncate text-xs text-slate-500">
-                        {doc.specialty} · {doc.availability}
-                      </p>
-                    </div>
-                  </div>
+            {appointments.length === 0 ? (
+              <div className="p-5 space-y-3">
+                <p className="text-sm text-slate-600">
+                  No appointments scheduled yet. Search real nearby doctors or hospitals on Google
+                  Maps to book your next visit.
+                </p>
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      onBookWithPrefill
-                        ? onBookWithPrefill({
-                            title: `${doc.specialty} Consultation`,
-                            doctorName: doc.name,
-                            hospitalName: savedHospitals[0]?.name || doc.location,
-                            hospitalAddress: savedHospitals[0]?.address || '',
-                            hospitalPlaceId: savedHospitals[0]?.placeId || '',
-                          })
-                        : onNavigate('AppointmentsScreen')
-                    }
-                    className="min-h-[40px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#2260FF] hover:text-[#2260FF] whitespace-nowrap shrink-0 cursor-pointer"
+                    onClick={() => onNavigate('FindDoctorScreen')}
+                    className="min-h-[40px] rounded-xl bg-[#2260FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a4fd6] transition-colors cursor-pointer"
                   >
-                    Book
+                    Search Real Doctors
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('AppointmentsScreen')}
+                    className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:border-[#2260FF] hover:text-[#2260FF] transition-colors cursor-pointer"
+                  >
+                    Add Appointment
                   </button>
                 </div>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200/80">
+                {[...appointments]
+                  .sort((a, b) => a.date.localeCompare(b.date))
+                  .slice(0, 3)
+                  .map((apt) => (
+                    <div
+                      key={apt.id}
+                      className="flex items-center justify-between gap-3 px-5 py-3.5"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#2260FF]">
+                          <Calendar className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {apt.title}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">
+                            {apt.date} · {apt.time}
+                            {apt.hospitalName ? ` · ${apt.hospitalName}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('AppointmentsScreen')}
+                        className="min-h-[38px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#2260FF] hover:text-[#2260FF] whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        View
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5">

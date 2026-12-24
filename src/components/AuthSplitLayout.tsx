@@ -33,11 +33,11 @@ const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({
         <div className="relative z-10 flex items-center gap-3">
           <img
             src="/logo.png"
-            alt="Dr. GPT"
+            alt="Kimia Health"
             className="h-9 w-9 rounded-xl bg-white/95 p-1 object-contain"
           />
           <span className="font-display text-xl font-bold tracking-tight text-white whitespace-nowrap">
-            Dr. GPT
+            Kimia Health
           </span>
         </div>
 
@@ -67,8 +67,8 @@ const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({
             </button>
           ) : (
             <div className="flex items-center gap-2.5 lg:hidden">
-              <img src="/logo.png" alt="Dr. GPT" className="h-8 w-8 rounded-lg object-contain" />
-              <span className="font-display text-base font-bold text-slate-900">Dr. GPT</span>
+              <img src="/logo.png" alt="Kimia Health" className="h-8 w-8 rounded-lg object-contain" />
+              <span className="font-display text-base font-bold text-slate-900">Kimia Health</span>
             </div>
           )}
           <span className="text-xs font-medium text-slate-500">Personal Health Companion</span>

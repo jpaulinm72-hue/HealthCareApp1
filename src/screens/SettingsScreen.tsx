@@ -6,17 +6,22 @@ import { useFirebase } from '../context/FirebaseContext';
 
 interface SettingsScreenProps {
   onNavigate: (screen: ScreenName) => void;
+  onLogout?: () => Promise<void> | void;
 }
 
-const SettingsScreen: React.FC<SettingsScreenProps> = ({ onNavigate }) => {
+const SettingsScreen: React.FC<SettingsScreenProps> = ({ onNavigate, onLogout }) => {
   const { user } = useFirebase();
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [statusMessage, setStatusMessage] = useState('');
 
   const handleLogout = async () => {
     try {
-      await logoutUser();
-      onNavigate('LoginScreen');
+      if (onLogout) {
+        await onLogout();
+      } else {
+        await logoutUser();
+        onNavigate('LoginScreen');
+      }
     } catch {
       setStatusMessage('Failed to log out. Please try again.');
     }

@@ -46,14 +46,14 @@ const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onReplace }) => {
         <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-3xl bg-white p-3.5 shadow-xl">
           <img
             src="/logo.png"
-            alt="Dr. GPT Logo"
+            alt="Kimia Health Logo"
             className="h-full w-full object-contain"
           />
         </div>
 
         <p className="text-sm font-medium text-blue-200 mb-2">Personal Health Companion</p>
         <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-          Dr. GPT Care Portal
+          Kimia Health Care Portal
         </h1>
         <p className="mt-3 max-w-sm text-sm sm:text-base leading-relaxed text-slate-200">
           Consultations, appointments, prescriptions, and lab summaries organized in one calm place.

@@ -10,7 +10,12 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { auth } from '../firebase';
-import { ensureUserProfileDoc } from '../context/FirebaseContext';
+import { ensureUserProfileDoc, savePendingSignupProfile } from '../context/FirebaseContext';
+
+export interface SignupProfileDetails {
+  phone?: string;
+  dateOfBirth?: string;
+}
 
 export async function loginWithEmail(email: string, password: string): Promise<void> {
   const cred = await signInWithEmailAndPassword(auth, email, password);
@@ -22,18 +27,43 @@ export async function loginWithEmail(email: string, password: string): Promise<v
 export async function registerWithEmail(
   email: string,
   password: string,
-  fullName?: string
+  fullName?: string,
+  extra?: SignupProfileDetails
 ): Promise<void> {
-  const cred = await createUserWithEmailAndPassword(auth, email, password);
-  if (fullName) {
-    await updateProfile(cred.user, { displayName: fullName });
+  const trimmedEmail = email.trim();
+  const trimmedName = fullName?.trim() || '';
+  const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
+  if (trimmedName) {
+    await updateProfile(cred.user, { displayName: trimmedName });
   }
+  savePendingSignupProfile(cred.user.uid, {
+    name: trimmedName || cred.user.displayName || '',
+    email: trimmedEmail,
+    phone: extra?.phone?.trim() || '',
+    dateOfBirth: extra?.dateOfBirth?.trim() || '',
+  });
   await sendEmailVerification(cred.user);
 }
 
-export async function loginWithGoogle(): Promise<void> {
+export async function resendVerificationEmail(): Promise<void> {
+  if (!auth.currentUser) {
+    throw new Error('No user is currently logged in.');
+  }
+  await sendEmailVerification(auth.currentUser);
+}
+
+export async function loginWithGoogle(extra?: SignupProfileDetails): Promise<void> {
   const provider = new GoogleAuthProvider();
   const cred = await signInWithPopup(auth, provider);
+  if (extra?.phone?.trim() || extra?.dateOfBirth?.trim()) {
+    savePendingSignupProfile(cred.user.uid, {
+      name: cred.user.displayName || '',
+      email: cred.user.email || '',
+      phone: extra.phone?.trim() || '',
+      dateOfBirth: extra.dateOfBirth?.trim() || '',
+      avatar: cred.user.photoURL || '',
+    });
+  }
   await ensureUserProfileDoc(cred.user);
 }
 

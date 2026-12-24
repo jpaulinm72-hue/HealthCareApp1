@@ -134,8 +134,10 @@ async function startServer() {
     const includedTypes =
       facilityFilter === 'pharmacy'
         ? ['pharmacy']
+        : facilityFilter === 'doctor'
+        ? ['doctor', 'medical_clinic']
         : facilityFilter === 'all_care'
-        ? ['hospital', 'medical_clinic', 'pharmacy']
+        ? ['hospital', 'medical_clinic', 'pharmacy', 'doctor']
         : ['hospital'];
 
     try {
@@ -200,10 +202,14 @@ async function startServer() {
     }
 
     const textQuery =
-      /hospital|clinic|medical|urgent|pharmacy|health/i.test(rawQuery)
+      /hospital|clinic|medical|urgent|pharmacy|health|doctor|physician|cardiolog|pediatr|dermatolog|dentist|specialist|\bdr\.?\b/i.test(
+        rawQuery
+      )
         ? rawQuery
         : facilityFilter === 'pharmacy'
         ? `pharmacy near ${rawQuery}`
+        : facilityFilter === 'doctor'
+        ? `doctor near ${rawQuery}`
         : `hospital near ${rawQuery}`;
 
     const lat = Number(req.body?.lat);
@@ -219,6 +225,8 @@ async function startServer() {
       requestBody.includedType = 'pharmacy';
     } else if (facilityFilter === 'hospital') {
       requestBody.includedType = 'hospital';
+    } else if (facilityFilter === 'doctor') {
+      requestBody.includedType = 'doctor';
     }
 
     if (hasCoords) {
@@ -304,7 +312,7 @@ async function startServer() {
     const contextSummary = JSON.stringify(patientContext).slice(0, 4000);
 
     const systemInstruction = [
-      'You are Dr. GPT, a compassionate, structured clinical wellness and patient navigation assistant inside a healthcare portal.',
+      'You are Kimia Health, a compassionate, structured clinical wellness and patient navigation assistant inside a healthcare portal.',
       'Use the patient health context provided below when relevant (allergies, medications, prescriptions, lab results, upcoming appointments, and saved local hospitals), while clearly stating when information is general guidance.',
       'Be practical, clear, empathetic, and concise (around 100-220 words unless detailed steps are needed). Use short bullet points for actionable steps.',
       'Always screen for red-flag symptoms (severe chest pain, shortness of breath, sudden neurological signs, severe bleeding, suicidal thoughts, anaphylaxis). If red flags are present, advise calling emergency services (112 / 911) immediately and set urgency="urgent" and suggestedAction="emergency".',
@@ -324,45 +332,88 @@ async function startServer() {
         },
       });
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: sanitizedHistory,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              reply: {
-                type: Type.STRING,
-                description: 'Helpful, clear medical wellness guidance tailored to the user question and patient context.',
+      const isRetryableModelError = (err: unknown): boolean => {
+        const errObj = err as { status?: number; code?: number; message?: string };
+        const code = errObj?.status ?? errObj?.code;
+        const msg = String(errObj?.message || '');
+        return (
+          code === 404 ||
+          code === 503 ||
+          code === 500 ||
+          code === 504 ||
+          /UNAVAILABLE|high demand|overloaded|DEADLINE_EXCEEDED|NOT_FOUND/i.test(msg)
+        );
+      };
+
+      const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      const requestWithModel = async (model: string) =>
+        ai.models.generateContent({
+          model,
+          contents: sanitizedHistory,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                reply: {
+                  type: Type.STRING,
+                  description: 'Helpful, clear medical wellness guidance tailored to the user question and patient context.',
+                },
+                urgency: {
+                  type: Type.STRING,
+                  enum: ['routine', 'soon', 'urgent'],
+                  description: 'Clinical triage level based on symptoms described.',
+                },
+                suggestedAction: {
+                  type: Type.STRING,
+                  enum: [
+                    'none',
+                    'find_hospital',
+                    'book_appointment',
+                    'prescriptions',
+                    'lab_results',
+                    'emergency',
+                  ],
+                  description: 'Most relevant next portal feature for the user.',
+                },
               },
-              urgency: {
-                type: Type.STRING,
-                enum: ['routine', 'soon', 'urgent'],
-                description: 'Clinical triage level based on symptoms described.',
-              },
-              suggestedAction: {
-                type: Type.STRING,
-                enum: [
-                  'none',
-                  'find_hospital',
-                  'book_appointment',
-                  'prescriptions',
-                  'lab_results',
-                  'emergency',
-                ],
-                description: 'Most relevant next portal feature for the user.',
-              },
+              required: ['reply', 'urgency', 'suggestedAction'],
             },
-            required: ['reply', 'urgency', 'suggestedAction'],
           },
-        },
-      });
+        });
+
+      const attemptPlan: Array<{ model: string; delayBeforeMs: number }> = [
+        { model: 'gemini-helium', delayBeforeMs: 0 },
+        { model: 'gemini-3.5-flash-lite', delayBeforeMs: 400 },
+        { model: 'gemini-4-hydrogen', delayBeforeMs: 800 },
+      ];
+
+      let response;
+      let lastErr: unknown = null;
+      for (const step of attemptPlan) {
+        if (step.delayBeforeMs > 0) {
+          await sleep(step.delayBeforeMs);
+        }
+        try {
+          response = await requestWithModel(step.model);
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (!isRetryableModelError(err)) {
+            throw err;
+          }
+        }
+      }
+
+      if (!response) {
+        throw lastErr || new Error('Service temporarily unavailable.');
+      }
 
       const rawText = (response.text || '').trim();
       if (!rawText) {
-        res.status(502).json({ error: 'Dr. GPT returned an empty response. Please try again.' });
+        res.status(502).json({ error: 'Kimia Health returned an empty response. Please try again.' });
         return;
       }
 
@@ -386,10 +437,39 @@ async function startServer() {
       }
     } catch (err: unknown) {
       console.error('Gemini /api/consult error:', err);
-      const errObj = err as { status?: number; message?: string };
-      const status = typeof errObj?.status === 'number' ? errObj.status : 502;
-      const message =
+      const errObj = err as { status?: number; code?: number; message?: string };
+      let status = typeof errObj?.status === 'number' ? errObj.status : 502;
+      let message =
         errObj?.message || 'Unable to complete consultation right now. Please try again shortly.';
+
+      // Extract clean human-readable message if the SDK wrapped a JSON error payload
+      try {
+        const parsedErr = JSON.parse(message) as {
+          error?: { code?: number; message?: string; status?: string };
+        };
+        if (parsedErr?.error?.message) {
+          message = parsedErr.error.message;
+        }
+        if (typeof parsedErr?.error?.code === 'number') {
+          status = parsedErr.error.code;
+        }
+      } catch {
+        // leave plain string message as-is
+      }
+
+      if (status === 503 || /UNAVAILABLE|high demand|overloaded/i.test(message)) {
+        status = 503;
+        message =
+          'Kimia Health is experiencing temporary high demand. Please wait a few seconds and try again.';
+      } else if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(message)) {
+        status = 429;
+        message =
+          'Consultation quota reached right now. Please try again later or check your API key in Settings > Secrets.';
+      } else if (status === 400 && /API_KEY_INVALID|API key/i.test(message)) {
+        message =
+          'The configured GEMINI_API_KEY was rejected. Please verify it in Settings > Secrets.';
+      }
+
       res.status(status).json({ error: message });
     }
   });
@@ -400,6 +480,7 @@ async function startServer() {
       server: {
         middlewareMode: true,
         hmr: false,
+        ws: false,
       },
       appType: 'spa',
     });
@@ -413,7 +494,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Dr. GPT portal server listening on http://0.0.0.0:${PORT}`);
+    console.log(`Kimia Health portal server listening on http://0.0.0.0:${PORT}`);
   });
 }
 

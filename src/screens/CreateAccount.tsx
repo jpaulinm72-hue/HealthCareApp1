@@ -10,15 +10,89 @@ interface CreateAccountProps {
 }
 
 const COUNTRY_CODES = [
-  { code: 'US', callingCode: '1', label: 'US (+1)' },
-  { code: 'GB', callingCode: '44', label: 'UK (+44)' },
-  { code: 'CA', callingCode: '1', label: 'CA (+1)' },
-  { code: 'DE', callingCode: '49', label: 'DE (+49)' },
-  { code: 'FR', callingCode: '33', label: 'FR (+33)' },
-  { code: 'AE', callingCode: '971', label: 'AE (+971)' },
-  { code: 'SA', callingCode: '966', label: 'SA (+966)' },
-  { code: 'EG', callingCode: '20', label: 'EG (+20)' },
-  { code: 'IN', callingCode: '91', label: 'IN (+91)' },
+  { code: 'AF', callingCode: '93', label: 'Afghanistan (+93)' },
+  { code: 'DZ', callingCode: '213', label: 'Algeria (+213)' },
+  { code: 'AO', callingCode: '244', label: 'Angola (+244)' },
+  { code: 'AR', callingCode: '54', label: 'Argentina (+54)' },
+  { code: 'AU', callingCode: '61', label: 'Australia (+61)' },
+  { code: 'AT', callingCode: '43', label: 'Austria (+43)' },
+  { code: 'BD', callingCode: '880', label: 'Bangladesh (+880)' },
+  { code: 'BE', callingCode: '32', label: 'Belgium (+32)' },
+  { code: 'BJ', callingCode: '229', label: 'Benin (+229)' },
+  { code: 'BR', callingCode: '55', label: 'Brazil (+55)' },
+  { code: 'BF', callingCode: '226', label: 'Burkina Faso (+226)' },
+  { code: 'BI', callingCode: '257', label: 'Burundi (+257)' },
+  { code: 'CM', callingCode: '237', label: 'Cameroon (+237)' },
+  { code: 'CA', callingCode: '1', label: 'Canada (+1)' },
+  { code: 'CF', callingCode: '236', label: 'Central African Republic (+236)' },
+  { code: 'TD', callingCode: '235', label: 'Chad (+235)' },
+  { code: 'CL', callingCode: '56', label: 'Chile (+56)' },
+  { code: 'CN', callingCode: '86', label: 'China (+86)' },
+  { code: 'CO', callingCode: '57', label: 'Colombia (+57)' },
+  { code: 'CG', callingCode: '242', label: 'Congo - Brazzaville (+242)' },
+  { code: 'CD', callingCode: '243', label: 'Congo - Kinshasa (DRC) (+243)' },
+  { code: 'CI', callingCode: '225', label: "Côte d'Ivoire (+225)" },
+  { code: 'DK', callingCode: '45', label: 'Denmark (+45)' },
+  { code: 'EG', callingCode: '20', label: 'Egypt (+20)' },
+  { code: 'ET', callingCode: '251', label: 'Ethiopia (+251)' },
+  { code: 'FI', callingCode: '358', label: 'Finland (+358)' },
+  { code: 'FR', callingCode: '33', label: 'France (+33)' },
+  { code: 'GA', callingCode: '241', label: 'Gabon (+241)' },
+  { code: 'DE', callingCode: '49', label: 'Germany (+49)' },
+  { code: 'GH', callingCode: '233', label: 'Ghana (+233)' },
+  { code: 'GR', callingCode: '30', label: 'Greece (+30)' },
+  { code: 'GN', callingCode: '224', label: 'Guinea (+224)' },
+  { code: 'HT', callingCode: '509', label: 'Haiti (+509)' },
+  { code: 'IN', callingCode: '91', label: 'India (+91)' },
+  { code: 'ID', callingCode: '62', label: 'Indonesia (+62)' },
+  { code: 'IE', callingCode: '353', label: 'Ireland (+353)' },
+  { code: 'IL', callingCode: '972', label: 'Israel (+972)' },
+  { code: 'IT', callingCode: '39', label: 'Italy (+39)' },
+  { code: 'JP', callingCode: '81', label: 'Japan (+81)' },
+  { code: 'JO', callingCode: '962', label: 'Jordan (+962)' },
+  { code: 'KE', callingCode: '254', label: 'Kenya (+254)' },
+  { code: 'LB', callingCode: '961', label: 'Lebanon (+961)' },
+  { code: 'LU', callingCode: '352', label: 'Luxembourg (+352)' },
+  { code: 'MG', callingCode: '261', label: 'Madagascar (+261)' },
+  { code: 'MY', callingCode: '60', label: 'Malaysia (+60)' },
+  { code: 'ML', callingCode: '223', label: 'Mali (+223)' },
+  { code: 'MX', callingCode: '52', label: 'Mexico (+52)' },
+  { code: 'MA', callingCode: '212', label: 'Morocco (+212)' },
+  { code: 'MZ', callingCode: '258', label: 'Mozambique (+258)' },
+  { code: 'NL', callingCode: '31', label: 'Netherlands (+31)' },
+  { code: 'NZ', callingCode: '64', label: 'New Zealand (+64)' },
+  { code: 'NE', callingCode: '227', label: 'Niger (+227)' },
+  { code: 'NG', callingCode: '234', label: 'Nigeria (+234)' },
+  { code: 'NO', callingCode: '47', label: 'Norway (+47)' },
+  { code: 'PK', callingCode: '92', label: 'Pakistan (+92)' },
+  { code: 'PE', callingCode: '51', label: 'Peru (+51)' },
+  { code: 'PH', callingCode: '63', label: 'Philippines (+63)' },
+  { code: 'PL', callingCode: '48', label: 'Poland (+48)' },
+  { code: 'PT', callingCode: '351', label: 'Portugal (+351)' },
+  { code: 'QA', callingCode: '974', label: 'Qatar (+974)' },
+  { code: 'RO', callingCode: '40', label: 'Romania (+40)' },
+  { code: 'RW', callingCode: '250', label: 'Rwanda (+250)' },
+  { code: 'SA', callingCode: '966', label: 'Saudi Arabia (+966)' },
+  { code: 'SN', callingCode: '221', label: 'Senegal (+221)' },
+  { code: 'SG', callingCode: '65', label: 'Singapore (+65)' },
+  { code: 'ZA', callingCode: '27', label: 'South Africa (+27)' },
+  { code: 'KR', callingCode: '82', label: 'South Korea (+82)' },
+  { code: 'ES', callingCode: '34', label: 'Spain (+34)' },
+  { code: 'SD', callingCode: '249', label: 'Sudan (+249)' },
+  { code: 'SE', callingCode: '46', label: 'Sweden (+46)' },
+  { code: 'CH', callingCode: '41', label: 'Switzerland (+41)' },
+  { code: 'TZ', callingCode: '255', label: 'Tanzania (+255)' },
+  { code: 'TH', callingCode: '66', label: 'Thailand (+66)' },
+  { code: 'TG', callingCode: '228', label: 'Togo (+228)' },
+  { code: 'TN', callingCode: '216', label: 'Tunisia (+216)' },
+  { code: 'TR', callingCode: '90', label: 'Turkey (+90)' },
+  { code: 'UG', callingCode: '256', label: 'Uganda (+256)' },
+  { code: 'AE', callingCode: '971', label: 'United Arab Emirates (+971)' },
+  { code: 'GB', callingCode: '44', label: 'United Kingdom (+44)' },
+  { code: 'US', callingCode: '1', label: 'United States (+1)' },
+  { code: 'VN', callingCode: '84', label: 'Vietnam (+84)' },
+  { code: 'ZM', callingCode: '260', label: 'Zambia (+260)' },
+  { code: 'ZW', callingCode: '263', label: 'Zimbabwe (+263)' },
 ];
 
 const CreateAccount: React.FC<CreateAccountProps> = ({ onNavigate, onBack }) => {
@@ -63,12 +137,30 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ onNavigate, onBack }) => 
     return Object.keys(newErrors).length === 0;
   };
 
+  const getFormattedSignupDetails = () => {
+    const trimmedPhone = mobileNumber.trim();
+    const phone = trimmedPhone ? `+${phoneCode} ${trimmedPhone}` : '';
+    const dayNum = Number(birthDate.day);
+    const monthNum = Number(birthDate.month);
+    const yearNum = Number(birthDate.year);
+    const hasDob =
+      Boolean(birthDate.day && birthDate.month && birthDate.year) &&
+      !Number.isNaN(dayNum) &&
+      !Number.isNaN(monthNum) &&
+      !Number.isNaN(yearNum);
+    const dateOfBirth = hasDob
+      ? `${yearNum}-${String(monthNum).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`
+      : '';
+    return { phone, dateOfBirth };
+  };
+
   const handleCreateAccount = async () => {
     if (!validateFields()) return;
     setLoading(true);
     setErrors({});
     try {
-      await registerWithEmail(email, password, fullName);
+      const details = getFormattedSignupDetails();
+      await registerWithEmail(email, password, fullName, details);
       onNavigate('HomeScreen');
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
@@ -94,7 +186,8 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ onNavigate, onBack }) => 
   const handleGoogleSignIn = async () => {
     setLoading(true);
     try {
-      await loginWithGoogle();
+      const details = getFormattedSignupDetails();
+      await loginWithGoogle(details);
       onNavigate('HomeScreen');
     } catch {
       setErrors((prev) => ({ ...prev, google: 'Google Sign-In failed. Please try again.' }));
@@ -213,7 +306,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ onNavigate, onBack }) => 
                     setPhoneCode(selected.callingCode);
                   }
                 }}
-                className="min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-[#2260FF]"
+                className="min-h-[44px] max-w-[160px] rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-[#2260FF]"
               >
                 {COUNTRY_CODES.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -233,7 +326,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ onNavigate, onBack }) => 
                     setErrors((p) => ({ ...p, mobileNumber: '' }));
                   }}
                   placeholder="555 123 4567"
-                  className={`min-h-[44px] w-full rounded-xl border bg-white py-2 pl-12 pr-3.5 font-mono text-sm text-slate-900 tabular-nums outline-none focus:border-[#2260FF] ${
+                  className={`min-h-[44px] w-full rounded-xl border bg-white py-2 pl-14 pr-3.5 font-mono text-sm text-slate-900 tabular-nums outline-none focus:border-[#2260FF] ${
                     errors.mobileNumber ? 'border-red-500' : 'border-slate-300'
                   }`}
                 />
@@ -275,7 +368,7 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ onNavigate, onBack }) => 
           </div>
         </div>
 
-        <div className="mt-5 space-y-2.5">
+        <div className="mt-5">
           <button
             type="button"
             onClick={handleCreateAccount}
@@ -283,14 +376,6 @@ const CreateAccount: React.FC<CreateAccountProps> = ({ onNavigate, onBack }) => 
             className="w-full min-h-[48px] rounded-xl bg-[#2260FF] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1a4fd6] disabled:opacity-60 cursor-pointer"
           >
             {loading ? 'Creating Account...' : 'Create Account'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('UserDataScreen', { email, fullName })}
-            className="w-full min-h-[44px] rounded-xl border border-[#2260FF]/25 bg-[#EFF4FF] py-2.5 text-sm font-semibold text-[#2260FF] transition-colors hover:bg-[#E0EAFF] cursor-pointer"
-          >
-            Fill Health Intake Details
           </button>
         </div>
 
